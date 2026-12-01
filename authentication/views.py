@@ -3,6 +3,7 @@ from django.shortcuts import render, redirect
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from .models import NguoiDung
+from .services import UserService
 
 def login_page(request):
     """Hiển thị trang đăng nhập."""
@@ -131,6 +132,7 @@ def api_register(request):
     )
     user.set_password(data.get('mat_khau', '123456'))
     user.save()
+    UserService.notify_pending_registration(user)
     return JsonResponse({'thanh_cong': True, 'thong_bao': 'Đăng ký thành công! Vui lòng chờ Văn thư phê duyệt.'})
 
 @csrf_exempt

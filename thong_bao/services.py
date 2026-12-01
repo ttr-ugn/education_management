@@ -11,7 +11,7 @@ from django.db.models import Q
 
 from thong_bao.models import ThongBao, ThongBaoDaDoc
 from authentication.models import NguoiDung
-from common.constants import LoaiThongBao, MucDoUuTien
+from common.constants import LoaiThongBao, MucDoUuTien, VaiTroNguoiDung
 from common.security import sanitize_input_text
 
 
@@ -54,7 +54,9 @@ class NotificationPushService:
         title: str,
         content: str,
         sender: Optional[NguoiDung] = None,
-        lien_ket: Optional[str] = None
+        lien_ket: Optional[str] = None,
+        loai: str = LoaiThongBao.HE_THONG,
+        muc_do: str = MucDoUuTien.TRUNG_BINH,
     ) -> List[ThongBao]:
         """
         Phát sóng thông báo đến tất cả cán bộ theo một nhóm vai trò (Lãnh đạo, Văn thư, hoặc Chuyên viên).
@@ -65,8 +67,8 @@ class NotificationPushService:
             notif = ThongBao.objects.create(
                 tieu_de=sanitize_input_text(title),
                 noi_dung=sanitize_input_text(content),
-                loai=LoaiThongBao.HE_THONG,
-                muc_do=MucDoUuTien.TRUNG_BINH,
+                loai=loai,
+                muc_do=muc_do,
                 nguoi_gui=sender,
                 nguoi_nhan=user,
                 lien_ket=lien_ket
@@ -103,21 +105,70 @@ class NotificationReadService:
     Dịch vụ quản lý số đếm thông báo chưa đọc và đánh dấu đã xem (phục vụ polling 2 giây trên giao diện).
     """
 
+    _ROUTE_ROLE_MATRIX = (
+        ('/pages/admin/', {'VAN_THU'}),
+        ('/admin/', {'VAN_THU'}),
+        ('/van-ban-den/them.html', {'VAN_THU'}),
+        ('/van-ban-den/phe-duyet-phan-cong.html', {'LANH_DAO'}),
+        ('/van-ban-di/soan-thao.html', {'CHUYEN_VIEN', 'VAN_THU'}),
+        ('/van-ban-di/kiem-tra.html', {'VAN_THU'}),
+        ('/van-ban-di/phe-duyet.html', {'LANH_DAO'}),
+        ('/van-ban-di/ban-hanh.html', {'VAN_THU'}),
+        ('/cong-viec/giao-viec.html', {'VAN_THU'}),
+        ('/cong-viec/phe-duyet-ket-qua.html', {'VAN_THU'}),
+        ('/cong-viec/xu-ly.html', {'CHUYEN_VIEN'}),
+    )
+
+    @classmethod
+    def is_notification_visible_to_user(cls, notif: ThongBao, user: Optional[NguoiDung]) -> bool:
+        """
+        Chỉ hiển thị thông báo thuộc về người dùng (nguoi_nhan=user) hoặc thông báo chung
+        mà vai trò hiện tại của người dùng được cấp quyền và có liên quan.
+        """
+        if not user:
+            return False
+
+        if notif.nguoi_nhan_id is not None:
+            return notif.nguoi_nhan_id == user.pk
+
+        role = getattr(user, 'vai_tro', '') or ''
+        sanitized_link = cls.sanitize_notification_link(notif.lien_ket, notif.tieu_de).lower()
+        title_text = f"{notif.tieu_de or ''} {notif.noi_dung or ''}".lower()
+        loai_text = (notif.loai or '').lower()
+
+        for pattern, allowed_roles in cls._ROUTE_ROLE_MATRIX:
+            if pattern in sanitized_link:
+                if role not in allowed_roles:
+                    return False
+
+        if 'duyệt tài khoản' in title_text or 'đăng ký tài khoản' in title_text:
+            return role == VaiTroNguoiDung.VAN_THU
+
+        if any(kw in title_text for kw in ('dự thảo văn bản mới', 'chờ kiểm tra thể thức', 'chờ văn thư kiểm tra', 'chờ cấp số', 'cấp số & ban hành')):
+            return role == VaiTroNguoiDung.VAN_THU or notif.nguoi_gui_id == user.pk
+
+        if any(kw in title_text for kw in ('trình lãnh đạo ký', 'chờ ký duyệt', 'văn thư trình ký')):
+            return role == VaiTroNguoiDung.LANH_DAO
+
+        if title_text.startswith('giao nhiệm vụ') or 'giao nhiệm vụ:' in title_text or loai_text in ('nhiệm vụ', 'công việc'):
+            return role in (VaiTroNguoiDung.VAN_THU, VaiTroNguoiDung.LANH_DAO) or notif.nguoi_gui_id == user.pk
+
+        return True
+
     @classmethod
     def get_unread_count(cls, user: NguoiDung) -> int:
         """
-        Tính số lượng thông báo mà người dùng chưa đọc (bao gồm thông báo cá nhân và thông báo chung toàn Sở).
+        Đếm số lượng thông báo chưa đọc mà người dùng hiện tại được phép xem.
         """
-        # Các thông báo gửi riêng cho user hoặc gửi chung toàn cơ quan
         user_notifs = ThongBao.objects.filter(
             Q(nguoi_nhan=user) | Q(nguoi_nhan__isnull=True)
         )
-
-        # Lấy danh sách ID thông báo đã được đánh dấu đọc
-        read_ids = ThongBaoDaDoc.objects.filter(nguoi_dung=user).values_list('thong_bao_id', flat=True)
-
-        unread_count = user_notifs.exclude(thong_bao_id__in=read_ids).count()
-        return unread_count
+        read_ids = set(ThongBaoDaDoc.objects.filter(nguoi_dung=user).values_list('thong_bao_id', flat=True))
+        return sum(
+            1
+            for item in user_notifs
+            if item.thong_bao_id not in read_ids and cls.is_notification_visible_to_user(item, user)
+        )
 
     @classmethod
     def get_user_notifications(
@@ -126,22 +177,24 @@ class NotificationReadService:
         limit: Optional[int] = None
     ) -> List[Dict[str, Any]]:
         """
-        Lấy danh sách thông báo mới nhất (hoặc toàn bộ nếu limit=None) kèm trạng thái đã đọc của người dùng.
+        Lấy danh sách thông báo liên quan và hợp lệ theo phân quyền của người dùng.
         """
         qs = ThongBao.objects.filter(
             Q(nguoi_nhan=user) | Q(nguoi_nhan__isnull=True)
         ).select_related('nguoi_gui').order_by('-ngay_tao', '-thong_bao_id')
-        all_notifs = list(qs[:limit]) if limit and limit > 0 else list(qs)
+        visible_notifs = [item for item in qs if cls.is_notification_visible_to_user(item, user)]
+        if limit and limit > 0:
+            visible_notifs = visible_notifs[:limit]
 
         read_ids = set(
             ThongBaoDaDoc.objects.filter(
                 nguoi_dung=user,
-                thong_bao__in=all_notifs
+                thong_bao__in=visible_notifs
             ).values_list('thong_bao_id', flat=True)
         )
 
         result = []
-        for item in all_notifs:
+        for item in visible_notifs:
             d = item.to_dict()
             d['da_doc'] = item.thong_bao_id in read_ids
             d['lien_ket'] = cls.sanitize_notification_link(item.lien_ket, item.tieu_de)
@@ -183,11 +236,15 @@ class NotificationReadService:
         """
         Đánh dấu toàn bộ thông báo của người dùng thành đã đọc.
         """
-        unread_notifs = ThongBao.objects.filter(
-            Q(nguoi_nhan=user) | Q(nguoi_nhan__isnull=True)
-        ).exclude(
-            thongbaodadoc__nguoi_dung=user
-        )
+        unread_notifs = [
+            n
+            for n in ThongBao.objects.filter(
+                Q(nguoi_nhan=user) | Q(nguoi_nhan__isnull=True)
+            ).exclude(
+                thongbaodadoc__nguoi_dung=user
+            )
+            if cls.is_notification_visible_to_user(n, user)
+        ]
 
         records_to_create = [
             ThongBaoDaDoc(thong_bao=n, nguoi_dung=user)

@@ -42,13 +42,16 @@
   <div id="publishModal" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(4px); z-index: 9999; align-items: center; justify-content: center; padding: 20px;">
     <div style="background: #ffffff; width: 95%; max-width: 580px; border-radius: 12px; box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3); overflow: hidden; display: flex; flex-direction: column;">
       <div style="background: #003366; color: #ffffff; padding: 16px 20px; display: flex; align-items: center; justify-content: space-between;">
-        <h3 style="margin: 0; font-size: 16px; font-weight: 600;"> Cấp số hiệu & Ban hành văn bản đi</h3>
+        <h3 style="margin: 0; font-size: 16px; font-weight: 600;">Cấp số hiệu &amp; Ban hành văn bản đi</h3>
         <button type="button" class="btn btn-sm btn-light" onclick="closePublishModal()" style="font-weight: bold;">&times;</button>
+      </div>
       <div style="padding: 20px; display: flex; flex-direction: column; gap: 16px;">
         <div>
           <label style="display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: #1e293b;">Trích yếu văn bản:</label>
           <div id="modalTrichYeu" style="background: #f8fafc; padding: 10px 12px; border-radius: 6px; font-size: 13.5px; color: #334155; border: 1px solid #e2e8f0; max-height: 80px; overflow-y: auto;">
             ...
+          </div>
+        </div>
 
         <div>
           <label for="modalSoKyHieu" style="display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: #1e293b;">
@@ -56,28 +59,35 @@
           </label>
           <input type="text" id="modalSoKyHieu" class="form-control" style="font-weight: 600; color: #003366;" placeholder="Ví dụ: 1225/SGDĐT-VP">
           <small class="text-muted" style="font-size: 11.5px; margin-top: 4px; display: block;">Quy định thể thức theo Nghị định 30/2020/NĐ-CP</small>
+        </div>
 
         <div>
           <label for="modalNgayBanHanh" style="display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: #1e293b;">
             Ngày ban hành <span style="color: #ef4444;">*</span>
           </label>
           <input type="date" id="modalNgayBanHanh" class="form-control">
+        </div>
 
         <div>
           <label for="modalHoSoSelect" style="display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: #1e293b;">
             Đồng bộ lưu vào Hồ sơ tài liệu:
           </label>
           <select id="modalHoSoSelect" class="form-select">
-            <option value="">-- Không lưu vào hồ sơ (để sau) --</option>
+            <option value="">-- Tự động lưu vào hồ sơ phù hợp (theo đơn vị &amp; năm) --</option>
           </select>
-          <small class="text-muted" style="font-size: 11.5px; margin-top: 4px; display: block;">Văn bản sẽ tự động được đồng bộ vào phân hệ Hồ sơ tài liệu cơ quan</small>
+          <small class="text-muted" style="font-size: 11.5px; margin-top: 4px; display: block;">Hệ thống tự động chọn hồ sơ phù hợp hoặc tạo hồ sơ lưu trữ nếu chưa chọn</small>
+        </div>
+      </div>
       <div style="padding: 14px 20px; background: #f8fafc; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end; gap: 10px;">
         <button type="button" class="btn btn-secondary" onclick="closePublishModal()">Hủy bỏ</button>
-        <button type="button" class="btn btn-success" id="btnConfirmPublish">Xác nhận cấp số & Ban hành</button>
+        <button type="button" class="btn btn-success" id="btnConfirmPublish">Xác nhận cấp số &amp; Ban hành</button>
+      </div>
+    </div>
+  </div>
 {% endblock %}
 
 {% block extra_js %}
-<script src="../../js/mock/du-lieu-van-ban.js?v=20261111_09"></script>
+<script src="../../js/mock/du-lieu-van-ban.js?v=20261201_05"></script>
 
-<script src="/static/js/van_ban_ban_hanh.js?v=20261201_01"></script>
+<script src="/static/js/van_ban_ban_hanh.js?v=20261201_05"></script>
 {% endblock %}

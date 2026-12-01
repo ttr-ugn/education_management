@@ -69,6 +69,14 @@ class VanBanBanHanh(models.Model):
     muc_do_mat = models.CharField(max_length=50, default='THUONG')
     do_khan = models.CharField(max_length=50, default='THUONG')
     ho_so = models.ForeignKey(HoSoLuuTru, on_delete=models.SET_NULL, null=True, blank=True, related_name='van_ban')
+    van_ban_di = models.ForeignKey(
+        'van_ban.VanBanDi',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='van_ban_luu_tru',
+        verbose_name='Văn bản đi gốc',
+    )
     tep_dinh_kem = models.CharField(max_length=500, blank=True, null=True)
 
     class Meta:

@@ -1,5 +1,6 @@
 from django.db import models
 from werkzeug.security import generate_password_hash, check_password_hash
+from common.serializers import format_local_datetime
 
 class NguoiDung(models.Model):
     VAI_TRO_CHOICES = [
@@ -59,5 +60,5 @@ class NguoiDung(models.Model):
             'vai_tro': self.vai_tro,
             'trang_thai': self.trang_thai,
             'bat_buoc_doi_mat_khau': bool(self.bat_buoc_doi_mat_khau),
-            'ngay_tao': self.ngay_tao.strftime('%Y-%m-%d %H:%M:%S') if self.ngay_tao else '',
+            'ngay_tao': format_local_datetime(self.ngay_tao, '%Y-%m-%d %H:%M:%S'),
         }

@@ -9,6 +9,25 @@ from decimal import Decimal
 from typing import Any, Dict, List, Optional, Sequence, Union
 from django.db import models
 from django.db.models import QuerySet
+from django.utils import timezone
+
+
+def to_local_datetime(value: Optional[datetime]) -> Optional[datetime]:
+    """Chuyển đổi datetime có múi giờ về giờ địa phương (TIME_ZONE) nếu là aware datetime."""
+    if not value:
+        return value
+    if isinstance(value, datetime) and timezone.is_aware(value):
+        return timezone.localtime(value)
+    return value
+
+
+def format_local_datetime(value: Optional[Union[datetime, date]], fmt: str = '%Y-%m-%d %H:%M:%S') -> str:
+    """Định dạng date/datetime theo múi giờ địa phương của hệ thống."""
+    if not value:
+        return ''
+    if isinstance(value, datetime) and timezone.is_aware(value):
+        value = timezone.localtime(value)
+    return value.strftime(fmt)
 
 
 class ModelJsonEncoder(json.JSONEncoder):
@@ -16,8 +35,10 @@ class ModelJsonEncoder(json.JSONEncoder):
     JSON Encoder mở rộng xử lý kiểu dữ liệu datetime, date, Decimal và UUID.
     """
     def default(self, obj: Any) -> Any:
-        if isinstance(obj, (datetime, date)):
-            return obj.strftime('%Y-%m-%d %H:%M:%S') if isinstance(obj, datetime) else obj.strftime('%Y-%m-%d')
+        if isinstance(obj, datetime):
+            return format_local_datetime(obj, '%Y-%m-%d %H:%M:%S')
+        elif isinstance(obj, date):
+            return obj.strftime('%Y-%m-%d')
         elif isinstance(obj, time):
             return obj.strftime('%H:%M:%S')
         elif isinstance(obj, Decimal):
@@ -69,7 +90,7 @@ class ModelSerializer:
 
             # Xử lý các kiểu dữ liệu đặc biệt
             if isinstance(value, datetime):
-                data[name] = value.strftime(datetime_format)
+                data[name] = format_local_datetime(value, datetime_format)
             elif isinstance(value, date):
                 data[name] = value.strftime(date_format)
             elif isinstance(value, models.Model):

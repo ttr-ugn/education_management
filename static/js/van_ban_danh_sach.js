@@ -15,7 +15,7 @@ function openPreviewModal(docId, fileType, fileName, trichYeu, soKyHieu) {
 
       if (loading) loading.style.display = 'none';
       if (iframe) {
-        iframe.src = `/api/van-ban-di/${docId}/preview`;
+        iframe.src = `/api/van-ban-di/${docId}/preview?type=${encodeURIComponent(fileType || 'goc')}&_t=${Date.now()}`;
       }
 
       if (modal) modal.style.display = 'flex';
@@ -113,6 +113,43 @@ function openPreviewModal(docId, fileType, fileName, trichYeu, soKyHieu) {
           const list = await window.vanBanDiService.getAll(filters);
           loadedDocs = list || [];
 
+          const alertContainer = document.getElementById('returnedDraftsAlert');
+          if (alertContainer) {
+            const returnedDocs = loadedDocs.filter(d =>
+              (d.trang_thai === 'VAN_THU_TRA_LAI' || d.trang_thai === 'LANH_DAO_TRA_LAI') &&
+              (user.vai_tro === 'CHUYEN_VIEN' || (d.nguoi_soan_id && d.nguoi_soan_id === user.id))
+            );
+            if (returnedDocs.length > 0) {
+              alertContainer.innerHTML = `
+                <div style="background: #fef2f2; border: 1px solid #fecaca; border-left: 4px solid #dc2626; border-radius: 8px; padding: 14px 18px;">
+                  <div style="font-weight: 700; color: #991b1b; font-size: 14px; margin-bottom: 8px;">
+                    Có ${returnedDocs.length} văn bản dự thảo bị trả lại yêu cầu chỉnh sửa:
+                  </div>
+                  <div style="display: flex; flex-direction: column; gap: 8px;">
+                    ${returnedDocs.map(rd => {
+                      const rdId = rd.id || rd.van_ban_id;
+                      const whoReturned = rd.trang_thai === 'VAN_THU_TRA_LAI' ? 'Văn thư trả lại' : 'Lãnh đạo trả lại';
+                      return `
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; background: #ffffff; border: 1px solid #fee2e2; padding: 8px 12px; border-radius: 6px;">
+                          <div style="font-size: 13px; color: #1e293b;">
+                            <span style="background: #fee2e2; color: #b91c1c; font-weight: 700; font-size: 11px; padding: 2px 6px; border-radius: 4px; margin-right: 6px;">${whoReturned}</span>
+                            <b>${rd.trich_yeu || ''}</b>
+                            ${rd.ly_do_chinh_sua ? `<span style="color: #dc2626; margin-left: 6px;">— Lý do: ${rd.ly_do_chinh_sua}</span>` : ''}
+                          </div>
+                          <a href="soan-thao.html?id=${rdId}" class="btn btn-sm btn-danger" style="font-weight: 600; white-space: nowrap;">Sửa & gửi lại</a>
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>
+              `;
+              alertContainer.style.display = 'block';
+            } else {
+              alertContainer.style.display = 'none';
+              alertContainer.innerHTML = '';
+            }
+          }
+
           if (!list || list.length === 0) {
             tbody.innerHTML = '<tr><td colspan="8" class="text-center p-4 text-muted">Không có văn bản đi nào phù hợp.</td></tr>';
             return;
@@ -123,9 +160,16 @@ function openPreviewModal(docId, fileType, fileName, trichYeu, soKyHieu) {
             let quickBtn = '';
             if (user.vai_tro === 'VAN_THU' && item.trang_thai === 'CHO_VAN_THU_KIEM_TRA') {
               quickBtn = `
-                <a href="kiem-tra.html" class="btn-action-primary btn-amber" title="Tiếp nhận và kiểm tra thể thức dự thảo">
+                <a href="kiem-tra.html?id=${docId}" class="btn-action-primary btn-amber" title="Tiếp nhận và kiểm tra thể thức dự thảo">
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
                   <span>Kiểm tra</span>
+                </a>
+              `;
+            } else if ((item.trang_thai === 'VAN_THU_TRA_LAI' || item.trang_thai === 'LANH_DAO_TRA_LAI') && (user.vai_tro === 'CHUYEN_VIEN' || (item.nguoi_soan_id && item.nguoi_soan_id === user.id))) {
+              quickBtn = `
+                <a href="soan-thao.html?id=${docId}" class="btn-action-primary btn-amber" style="background: #dc2626; border-color: #b91c1c; color: #ffffff;" title="Chỉnh sửa dự thảo và gửi lại Văn thư">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+                  <span>Sửa & gửi lại</span>
                 </a>
               `;
             } else if (user.vai_tro === 'LANH_DAO' && (item.trang_thai === 'CHO_LANH_DAO_KY' || item.trang_thai === 'CHO_LANH_DAO_DUYET')) {
@@ -137,7 +181,7 @@ function openPreviewModal(docId, fileType, fileName, trichYeu, soKyHieu) {
               `;
             } else if (user.vai_tro === 'VAN_THU' && (item.trang_thai === 'DA_KY_CHO_BAN_HANH' || item.trang_thai === 'DA_DUYET')) {
               quickBtn = `
-                <a href="ban-hanh.html" class="btn-action-primary btn-emerald" title="Cấp số và ban hành văn bản">
+                <a href="ban-hanh.html?id=${docId}" class="btn-action-primary btn-emerald" title="Cấp số và ban hành văn bản">
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
                   <span>Ban hành</span>
                 </a>

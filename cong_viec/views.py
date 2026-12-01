@@ -144,12 +144,12 @@ def api_cong_viec_list(request):
             if chuyen_vien:
                 ThongBao.objects.create(
                     tieu_de=f"Nhiệm vụ mới được giao: {cv.ten_cong_viec}",
-                    noi_dung=f"Đồng chí đã được phân công thực hiện nhiệm vụ: {cv.ten_cong_viec}. Hạn hoàn thành: {deadline_str}. Phòng ban: {cv.phong_ban}. Vui lòng tiếp nhận và cập nhật tiến độ.{attach_str}",
+                    noi_dung=f"Đồng chí đã được phân công thực hiện nhiệm vụ: {cv.ten_cong_viec}. Hạn hoàn thành: {deadline_str}. Phòng ban: {cv.phong_ban}. Vui lòng tiếp nhận và xem chi tiết công việc.{attach_str}",
                     loai='Nhiệm vụ',
                     muc_do='Quan trọng' if cv.do_uu_tien in ('CAO', 'KHAN_CAP') else 'Bình thường',
                     nguoi_gui=user,
                     nguoi_nhan=chuyen_vien,
-                    lien_ket=f"/pages/cong-viec/xu-ly.html?id={cv.cong_viec_id}",
+                    lien_ket=f"/pages/cong-viec/danh-sach.html?id={cv.cong_viec_id}",
                 )
 
             # 2. Thông báo cho Lãnh đạo Sở nắm tiến độ

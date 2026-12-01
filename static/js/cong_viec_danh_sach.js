@@ -284,6 +284,65 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
       }
 
+      async function renderReturnedDocsBanner(taskList) {
+        const bannerEl = document.getElementById('returnedDocsFromClerkBanner');
+        if (!bannerEl) return;
+        if (!isSpecialist) {
+          bannerEl.style.display = 'none';
+          bannerEl.innerHTML = '';
+          return;
+        }
+        try {
+          const [vtRes, ldRes] = await Promise.all([
+            window.api.get('/api/van-ban-di', { trang_thai: 'VAN_THU_TRA_LAI' }),
+            window.api.get('/api/van-ban-di', { trang_thai: 'LANH_DAO_TRA_LAI' })
+          ]);
+          const allReturned = [
+            ...((vtRes && vtRes.du_lieu) || []),
+            ...((ldRes && ldRes.du_lieu) || [])
+          ];
+          const taskIds = new Set((taskList || []).map(t => Number(t.id || t.cong_viec_id)));
+          const myReturned = allReturned.filter(d =>
+            !d.nguoi_soan_id ||
+            d.nguoi_soan_id === user.id ||
+            (d.cong_viec_id && taskIds.has(Number(d.cong_viec_id)))
+          );
+          if (myReturned.length === 0) {
+            bannerEl.style.display = 'none';
+            bannerEl.innerHTML = '';
+            return;
+          }
+          bannerEl.innerHTML = `
+            <div style="background: #fef2f2; border: 1px solid #fecaca; border-left: 4px solid #dc2626; border-radius: 8px; padding: 14px 18px;">
+              <div style="font-weight: 700; color: #991b1b; font-size: 14px; margin-bottom: 8px;">
+                Văn bản xử lý công việc bị Văn thư / Lãnh đạo trả lại (${myReturned.length} văn bản cần sửa):
+              </div>
+              <div style="display: flex; flex-direction: column; gap: 8px;">
+                ${myReturned.map(d => {
+                  const docId = d.id || d.van_ban_id;
+                  const roleTag = d.trang_thai === 'VAN_THU_TRA_LAI' ? 'Văn thư trả lại' : 'Lãnh đạo trả lại';
+                  const taskInfo = d.cong_viec_ten ? ` (Công việc: ${escapeHtml(d.cong_viec_ten)})` : '';
+                  const reasonText = d.ly_do_chinh_sua ? `Lý do: ${escapeHtml(d.ly_do_chinh_sua)}` : 'Yêu cầu chỉnh sửa lại';
+                  return `
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; background: #ffffff; border: 1px solid #fee2e2; padding: 8px 12px; border-radius: 6px;">
+                      <div style="font-size: 13px; color: #1e293b;">
+                        <span style="background: #fee2e2; color: #b91c1c; font-weight: 700; font-size: 11px; padding: 2px 6px; border-radius: 4px; margin-right: 6px;">${roleTag}</span>
+                        <b>${escapeHtml(d.trich_yeu || '')}</b>${taskInfo}
+                        <span style="color: #dc2626; margin-left: 6px;">— ${reasonText}</span>
+                      </div>
+                      <a href="../van-ban-di/soan-thao.html?id=${docId}" class="btn btn-danger btn-sm" style="font-weight: 600; white-space: nowrap;">Sửa & gửi lại</a>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          `;
+          bannerEl.style.display = 'block';
+        } catch (err) {
+          console.warn('Không tải được danh sách văn bản bị trả lại:', err);
+        }
+      }
+
       // Tải bảng danh sách
       async function loadData() {
         const filters = {
@@ -292,6 +351,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           do_uu_tien: filterPriority.value
         };
         const list = await window.congViecService.getAll(filters);
+        renderReturnedDocsBanner(list);
 
         if (!list || list.length === 0) {
           tbody.innerHTML = '<tr><td colspan="10" class="text-center p-4 text-muted">Không tìm thấy công việc nào phù hợp.</td></tr>';
@@ -393,7 +453,15 @@ document.addEventListener('DOMContentLoaded', async () => {
             </div>
           `;
 
-          // 6. Tên nhiệm vụ / Mô tả
+          // 6. Tên nhiệm vụ / Mô tả + cảnh báo văn bản dự thảo bị trả lại
+          const returnedDocs = Array.isArray(item.van_ban_tra_lai) ? item.van_ban_tra_lai : [];
+          const firstReturned = returnedDocs[0] || null;
+          const returnedHtml = firstReturned ? `
+            <div style="margin-top: 5px; font-size: 11.5px; color: #b91c1c; background: #fef2f2; border: 1px solid #fecaca; border-radius: 5px; padding: 3px 7px;">
+              <b>VB bị trả lại:</b> ${escapeHtml(firstReturned.trich_yeu || '')}${firstReturned.ly_do_chinh_sua ? ` — ${escapeHtml(firstReturned.ly_do_chinh_sua)}` : ''}
+            </div>
+          ` : '';
+
           const taskTitleHtml = `
             <div style="max-width: 270px;">
               <a href="javascript:void(0)" onclick="viewTaskDetail(${item.id})" style="color: #0f172a; font-weight: 600; font-size: 13.5px; line-height: 1.45; text-decoration: none; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;" title="${(item.ten_cong_viec || '').replace(/"/g, '&quot;')}">
@@ -402,20 +470,24 @@ document.addEventListener('DOMContentLoaded', async () => {
               <div style="font-size: 11.5px; color: #64748b; margin-top: 3px; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden;" title="${(item.noi_dung || '').replace(/"/g, '&quot;')}">
                 ${item.noi_dung || ''}
               </div>
+              ${returnedHtml}
             </div>
           `;
 
           // 7. Thao tác / Chi tiết
+          const draftHref = firstReturned
+            ? `../van-ban-di/soan-thao.html?id=${firstReturned.id}`
+            : `../van-ban-di/soan-thao.html?cong_viec_id=${item.id}&ten_cong_viec=${encodeURIComponent(item.ten_cong_viec)}`;
           const actionHtml = `
-            <div class="d-flex justify-content-center gap-1">
+            <div class="d-flex justify-content-center gap-1 flex-wrap">
               <button type="button" class="btn btn-outline-primary btn-sm" onclick="viewTaskDetail(${item.id})" title="Xem chi tiết & Căn cứ văn bản" style="display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; font-weight: 600; font-size: 12px; border-radius: 6px;">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
                 <span>Xem</span>
               </button>
               ${isSpecialist ? `
-                <a href="../van-ban-di/soan-thao.html?cong_viec_id=${item.id}&ten_cong_viec=${encodeURIComponent(item.ten_cong_viec)}" class="btn btn-outline-success btn-sm" title="Soạn văn bản xử lý nhiệm vụ này" style="display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; font-weight: 600; font-size: 12px; border-radius: 6px;">
+                <a href="${draftHref}" class="btn ${firstReturned ? 'btn-danger' : 'btn-outline-success'} btn-sm" title="${firstReturned ? 'Chỉnh sửa văn bản bị trả lại và gửi lại Văn thư' : 'Soạn văn bản xử lý nhiệm vụ này'}" style="display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; font-weight: 600; font-size: 12px; border-radius: 6px;">
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
-                  <span>Soạn VB</span>
+                  <span>${firstReturned ? 'Sửa VB trả lại' : 'Soạn VB'}</span>
                 </a>
               ` : ''}
             </div>
@@ -532,6 +604,27 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 
 
+          const returnedBox = document.getElementById('modalReturnedDocsBox');
+          const returnedListEl = document.getElementById('modalReturnedDocsList');
+          const taskReturned = Array.isArray(task.van_ban_tra_lai) ? task.van_ban_tra_lai : [];
+          if (returnedBox && returnedListEl) {
+            if (taskReturned.length > 0) {
+              returnedListEl.innerHTML = taskReturned.map(vb => `
+                <div style="background: #fef2f2; border: 1px solid #fecaca; padding: 8px 10px; border-radius: 6px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+                  <div style="font-size: 12.5px; color: #7f1d1d;">
+                    <b>${escapeHtml(vb.trich_yeu || '')}</b>
+                    ${vb.ly_do_chinh_sua ? `<div>Lý do: ${escapeHtml(vb.ly_do_chinh_sua)}</div>` : ''}
+                  </div>
+                  <a href="../van-ban-di/soan-thao.html?id=${vb.id}" class="btn btn-danger btn-sm" style="font-weight: 600;">Sửa & gửi lại</a>
+                </div>
+              `).join('');
+              returnedBox.hidden = false;
+            } else {
+              returnedBox.hidden = true;
+              returnedListEl.innerHTML = '';
+            }
+          }
+
           const btnDraft = document.getElementById('btnTaskActionDraft');
 
           if (btnDraft) {
@@ -540,7 +633,15 @@ document.addEventListener('DOMContentLoaded', async () => {
 
               btnDraft.style.display = 'inline-flex';
 
-              btnDraft.href = `../van-ban-di/soan-thao.html?cong_viec_id=${task.id}&ten_cong_viec=${encodeURIComponent(task.ten_cong_viec)}&noi_dung=${encodeURIComponent(task.noi_dung || '')}&so_vb=${encodeURIComponent(task.so_ky_hieu_vb || '')}`;
+              if (taskReturned.length > 0) {
+                btnDraft.className = 'btn btn-danger btn-sm';
+                btnDraft.textContent = 'Sửa văn bản bị trả lại \u2192';
+                btnDraft.href = `../van-ban-di/soan-thao.html?id=${taskReturned[0].id}`;
+              } else {
+                btnDraft.className = 'btn btn-primary btn-sm';
+                btnDraft.textContent = 'Xử lý / Soạn thảo văn bản đi \u2192';
+                btnDraft.href = `../van-ban-di/soan-thao.html?cong_viec_id=${task.id}&ten_cong_viec=${encodeURIComponent(task.ten_cong_viec)}&noi_dung=${encodeURIComponent(task.noi_dung || '')}&so_vb=${encodeURIComponent(task.so_ky_hieu_vb || '')}`;
+              }
 
             } else {
 

@@ -337,6 +337,9 @@
     setInterval(async () => {
       await updateBellStats();
       await checkAutoReminders();
+      if (dropdown.classList.contains('show')) {
+        await loadDropdownData();
+      }
     }, 2000);
   }
 

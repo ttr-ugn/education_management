@@ -1,5 +1,7 @@
+import json
 from django.db import models
 from authentication.models import NguoiDung
+from common.serializers import format_local_datetime
 
 class MauVanBan(models.Model):
     mau_id = models.AutoField(primary_key=True)
@@ -44,7 +46,37 @@ class LichSuChat(models.Model):
     cau_hoi = models.TextField()
     cau_tra_loi = models.TextField()
     mau_de_xuat_ids = models.CharField(max_length=255, blank=True, null=True)
+    mau_de_xuat_json = models.TextField(blank=True, null=True)
     thoi_gian = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         db_table = 'lich_su_chat'
+
+    def _resolve_suggested_cards(self):
+        if self.mau_de_xuat_json:
+            try:
+                parsed = json.loads(self.mau_de_xuat_json)
+                if isinstance(parsed, list):
+                    return parsed
+            except Exception:
+                pass
+        if not self.mau_de_xuat_ids:
+            return []
+        ids = []
+        for raw_id in self.mau_de_xuat_ids.split(','):
+            raw_id = raw_id.strip()
+            if raw_id.isdigit():
+                ids.append(int(raw_id))
+        if not ids:
+            return []
+        by_id = {m.mau_id: m.to_dict() for m in MauVanBan.objects.filter(mau_id__in=ids)}
+        return [by_id[mid] for mid in ids if mid in by_id]
+
+    def to_dict(self):
+        return {
+            'tin_nhan_id': self.tin_nhan_id,
+            'cau_hoi': self.cau_hoi,
+            'cau_tra_loi': self.cau_tra_loi,
+            'mau_de_xuat': self._resolve_suggested_cards(),
+            'thoi_gian': format_local_datetime(self.thoi_gian, '%H:%M %d/%m/%Y'),
+        }

@@ -206,3 +206,113 @@ class HoSoDocumentAPITestCase(TestCase):
 
         res_404 = self.client.get("/api/ho-so/van-ban/999999/xem-truoc")
         self.assertEqual(res_404.status_code, 404)
+
+    def test_create_ho_so_duplicate_code_and_invalid_year_return_400_instead_of_500(self):
+        session = self.client.session
+        session["user_id"] = self.creator.pk
+        session.save()
+
+        # Trùng mã hồ sơ (không phân biệt hoa/thường) phải trả về HTTP 400 với thông báo rõ ràng
+        res_dup = self.client.post(
+            "/api/ho-so",
+            data=json.dumps({
+                "ma_ho_so": self.dossier.ma_ho_so.lower(),
+                "tieu_de": "Hồ sơ trùng mã",
+                "nam_tai_lieu": 2026,
+            }),
+            content_type="application/json",
+        )
+        self.assertEqual(res_dup.status_code, 400)
+        self.assertFalse(res_dup.json()["thanh_cong"])
+        self.assertIn("đã tồn tại", res_dup.json()["thong_bao"])
+
+        # Năm không hợp lệ trả về HTTP 400
+        res_bad_year = self.client.post(
+            "/api/ho-so",
+            data=json.dumps({
+                "ma_ho_so": "HS-2026-NEW-100",
+                "tieu_de": "Hồ sơ hợp lệ nhưng sai năm",
+                "nam_tai_lieu": "invalid-year",
+            }),
+            content_type="application/json",
+        )
+        self.assertEqual(res_bad_year.status_code, 400)
+
+        # Tạo mới với mã duy nhất thành công
+        res_ok = self.client.post(
+            "/api/ho-so",
+            data=json.dumps({
+                "ma_ho_so": "HS-2026-NEW-101",
+                "tieu_de": "Hồ sơ rà soát mới 2026",
+                "nam_tai_lieu": 2026,
+                "thoi_han_bao_quan": "Vĩnh viễn",
+                "don_vi": "Văn phòng Sở GD&ĐT",
+            }),
+            content_type="application/json",
+        )
+        self.assertEqual(res_ok.status_code, 200)
+        self.assertTrue(res_ok.json()["thanh_cong"])
+        self.assertTrue(HoSoLuuTru.objects.filter(ma_ho_so="HS-2026-NEW-101").exists())
+
+    def test_new_dossier_can_list_and_add_published_van_ban_di_from_other_dossier(self):
+        from van_ban.models import VanBanDi
+
+        session = self.client.session
+        session["user_id"] = self.creator.pk
+        session.save()
+
+        new_hs = HoSoLuuTru.objects.create(
+            ma_ho_so="HS-2026-NEW-202",
+            tieu_de="Hồ sơ mới kiểm tra bổ sung văn bản 1225",
+            don_vi="Văn phòng Sở GD&ĐT",
+            nguoi_lap=self.creator,
+            nam_tai_lieu=2026,
+            tinh_trang=TrangThaiHoSo.DANG_THU_THAP,
+        )
+
+        # Tạo 1 VanBanDi đã ban hành với số 1225/SGDĐT-VP (dù chưa đồng bộ hoặc đang ở hồ sơ khác)
+        published_vb = VanBanDi.objects.create(
+            so_ky_hieu="1225/SGDĐT-VP",
+            trich_yeu="V/v triển khai thực hiện nhiệm vụ: rà soát",
+            loai_van_ban="Công văn",
+            don_vi_soan_thao="Văn phòng Sở",
+            nguoi_soan=self.creator,
+            lanh_dao_ky_ten="Lê Thị Bích Thuận",
+            trang_thai="DA_BAN_HANH",
+        )
+
+        # Modal "+ Thêm văn bản vào hồ sơ" trên hồ sơ mới phải thấy được cả văn bản đã ban hành 1225/SGDĐT-VP
+        # lẫn văn bản thuộc hồ sơ cũ (self.pdf_doc)
+        avail_res = self.client.get(f"/api/ho-so/{new_hs.ho_so_id}/van-ban-kha-dung")
+        self.assertEqual(avail_res.status_code, 200)
+        avail_docs = avail_res.json()["du_lieu"]
+        codes = {d["so_ky_hieu"] for d in avail_docs}
+        self.assertIn("1225/SGDĐT-VP", codes)
+        self.assertIn(self.pdf_doc.so_ky_hieu, codes)
+
+        target_item = next(d for d in avail_docs if d["so_ky_hieu"] == "1225/SGDĐT-VP")
+        res_add = self.client.post(
+            f"/api/ho-so/{new_hs.ho_so_id}/them-van-ban",
+            data=json.dumps({"van_ban_id": target_item["van_ban_id"], "nguon": target_item["nguon"]}),
+            content_type="application/json",
+        )
+        self.assertEqual(res_add.status_code, 200)
+        self.assertTrue(res_add.json()["thanh_cong"])
+
+        new_hs.refresh_from_db()
+        self.assertEqual(new_hs.so_luong_van_ban, 1)
+        new_docs = self.client.get(f"/api/ho-so/{new_hs.ho_so_id}/van-ban").json()["du_lieu"]
+        self.assertEqual(new_docs[0]["so_ky_hieu"], "1225/SGDĐT-VP")
+
+        # Chuyển thử 1 văn bản từ self.dossier sang new_hs và kiểm tra cập nhật số lượng 2 bên
+        res_move = self.client.post(
+            f"/api/ho-so/{new_hs.ho_so_id}/them-van-ban",
+            data=json.dumps({"van_ban_id": self.pdf_doc.van_ban_id}),
+            content_type="application/json",
+        )
+        self.assertEqual(res_move.status_code, 200)
+        new_hs.refresh_from_db()
+        self.dossier.refresh_from_db()
+        self.assertEqual(new_hs.so_luong_van_ban, 2)
+        self.assertEqual(self.dossier.so_luong_van_ban, 1)
+        self.assertEqual(published_vb.trang_thai, "DA_BAN_HANH")

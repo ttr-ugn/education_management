@@ -22,7 +22,7 @@ let currentFilterStatus = 'CHO_VAN_THU_KIEM_TRA';
 
       if (loading) loading.style.display = 'none';
       if (iframe) {
-        iframe.src = `/api/van-ban-di/${docId}/preview`;
+        iframe.src = `/api/van-ban-di/${docId}/preview?type=goc&_t=${Date.now()}`;
       }
 
       if (modal) modal.style.display = 'flex';
@@ -125,8 +125,8 @@ let currentFilterStatus = 'CHO_VAN_THU_KIEM_TRA';
         }
 
         tbody.innerHTML = filtered.map(d => {
-          const fileInfo = (d.tep_dinh_kem && d.tep_dinh_kem[0]) || { ten_tep: d.file_goc_ten || 'DuThao.docx' };
-          const downloadUrl = fileInfo.download_url || `/api/van-ban-di/${d.id}/download?type=goc`;
+          const fileInfo = (d.tep_dinh_kem && (d.tep_dinh_kem.find(f => f.loai === 'goc') || d.tep_dinh_kem[0])) || { ten_tep: d.file_goc_ten || 'DuThao.docx' };
+          const downloadUrl = `/api/van-ban-di/${d.id}/download?type=goc`;
           const cleanTrichYeu = (d.trich_yeu || '').replace(/'/g, "\\'");
           const cleanSo = (d.so_ky_hieu || '').replace(/'/g, "\\'");
 

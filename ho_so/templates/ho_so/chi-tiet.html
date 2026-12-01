@@ -95,9 +95,10 @@
         <button type="button" class="btn btn-sm btn-light" onclick="closeAddDocModal()" style="font-weight: bold;">&times;</button>
       </div>
       <div style="padding: 16px 20px; flex: 1; overflow-y: auto;">
-        <p style="font-size: 13px; color: #64748b; margin-top: 0; margin-bottom: 12px;">
+        <p style="font-size: 13px; color: #64748b; margin-top: 0; margin-bottom: 10px;">
           Chọn văn bản chính thức đã ban hành để liên kết và lưu trữ trong hồ sơ này:
         </p>
+        <input type="text" id="availableDocsSearch" class="form-control" placeholder="Tìm nhanh theo số ký hiệu (vd: 1225), trích yếu, người ký..." style="margin-bottom: 12px;">
         <div id="availableDocsLoading" style="text-align: center; padding: 30px; color: #64748b;">
           Đang tải danh mục văn bản khả dụng...
         </div>
@@ -164,5 +165,5 @@
 {% block extra_js %}
 <script src="/js/mock/du-lieu-ho-so.js?v=20261111_22"></script>
 
-<script src="/static/js/ho_so_chi_tiet.js?v=20261121_05"></script>
+<script src="/static/js/ho_so_chi_tiet.js?v=20261201_08"></script>
 {% endblock %}

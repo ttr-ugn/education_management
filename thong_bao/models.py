@@ -1,5 +1,6 @@
 from django.db import models
 from authentication.models import NguoiDung
+from common.serializers import format_local_datetime
 
 class ThongBao(models.Model):
     thong_bao_id = models.AutoField(primary_key=True)
@@ -21,7 +22,7 @@ class ThongBao(models.Model):
         return self.tieu_de
 
     def to_dict(self):
-        formatted = self.ngay_tao.strftime('%Y-%m-%d %H:%M:%S') if self.ngay_tao else ''
+        formatted = format_local_datetime(self.ngay_tao, '%Y-%m-%d %H:%M:%S')
         return {
             'id': self.thong_bao_id,
             'thong_bao_id': self.thong_bao_id,

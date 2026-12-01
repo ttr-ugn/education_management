@@ -46,7 +46,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             : author.slice(0, 2).toUpperCase();
 
           return `
-            <tr>
+            <tr id="pending-user-${u.nguoi_dung_id}">
               <td style="text-align: center; font-weight: 600; color: #64748b; font-size: 12px;">${index + 1}</td>
               <td>
                 <div style="display: flex; align-items: center; gap: 10px;">
@@ -123,5 +123,14 @@ document.addEventListener('DOMContentLoaded', async () => {
       refreshBtn.addEventListener('click', loadData);
 
       // Tải dữ liệu ban đầu
-      loadData();
+      await loadData();
+      const targetUserId = new URLSearchParams(window.location.search).get('id');
+      if (targetUserId) {
+        const targetRow = document.getElementById(`pending-user-${targetUserId}`);
+        if (targetRow) {
+          targetRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          targetRow.style.backgroundColor = '#eff6ff';
+          targetRow.style.outline = '2px solid #0284c7';
+        }
+      }
     });

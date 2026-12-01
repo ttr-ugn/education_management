@@ -22,7 +22,7 @@ def api_thong_bao_list(request):
     """Danh sách toàn bộ thông báo của người dùng hoặc tạo mới thông báo."""
     if request.method == 'GET':
         user_id = request.session.get('user_id')
-        user = NguoiDung.objects.filter(pk=user_id).first() if user_id else NguoiDung.objects.filter(vai_tro='VAN_THU').first()
+        user = NguoiDung.objects.filter(pk=user_id).first() if user_id else None
 
         raw_limit = request.GET.get('limit')
         try:
@@ -30,17 +30,7 @@ def api_thong_bao_list(request):
         except (TypeError, ValueError):
             limit = None
 
-        if user:
-            data = NotificationReadService.get_user_notifications(user, limit=limit)
-        else:
-            qs = ThongBao.objects.all().order_by('-ngay_tao', '-thong_bao_id')
-            if limit and limit > 0:
-                qs = qs[:limit]
-            data = []
-            for tb in qs:
-                d = tb.to_dict()
-                d['lien_ket'] = NotificationReadService.sanitize_notification_link(tb.lien_ket, tb.tieu_de)
-                data.append(d)
+        data = NotificationReadService.get_user_notifications(user, limit=limit) if user else []
 
         return JsonResponse({'thanh_cong': True, 'du_lieu': data, 'tong_so': len(data)})
 
@@ -82,11 +72,7 @@ def api_thong_bao_dem_chua_doc(request):
     if user:
         chua_doc = NotificationReadService.get_unread_count(user)
     else:
-        default_user = NguoiDung.objects.filter(vai_tro='VAN_THU').first()
-        if default_user:
-            chua_doc = NotificationReadService.get_unread_count(default_user)
-        else:
-            chua_doc = 0
+        chua_doc = 0
 
     today = date.today()
     due_threshold = today + timedelta(days=2)
@@ -148,11 +134,18 @@ def api_thong_bao_detail(request, thong_bao_id):
             return JsonResponse({'thanh_cong': False, 'thong_bao': 'Không tìm thấy thông báo.'}, status=404)
         user_id = request.session.get('user_id')
         user = NguoiDung.objects.filter(pk=user_id).first() if user_id else None
+        if user and not NotificationReadService.is_notification_visible_to_user(tb, user):
+            return JsonResponse({'thanh_cong': False, 'thong_bao': 'Không có quyền truy cập thông báo này.'}, status=403)
         payload = tb.to_dict()
         payload['lien_ket'] = NotificationReadService.sanitize_notification_link(tb.lien_ket, tb.tieu_de)
         payload['da_doc'] = ThongBaoDaDoc.objects.filter(thong_bao=tb, nguoi_dung=user).exists() if user else False
         return JsonResponse({'thanh_cong': True, 'du_lieu': payload})
     if request.method == 'DELETE':
+        user_id = request.session.get('user_id')
+        user = NguoiDung.objects.filter(pk=user_id).first() if user_id else None
+        tb = ThongBao.objects.filter(pk=thong_bao_id).first()
+        if tb and user and user.vai_tro != 'VAN_THU' and tb.nguoi_gui_id != user.pk and tb.nguoi_nhan_id != user.pk:
+            return JsonResponse({'thanh_cong': False, 'thong_bao': 'Không có quyền xóa thông báo này.'}, status=403)
         ThongBao.objects.filter(pk=thong_bao_id).delete()
         return JsonResponse({'thanh_cong': True, 'thong_bao': 'Đã xóa thông báo.'})
     return JsonResponse({'thanh_cong': False, 'thong_bao': 'Phương thức không hỗ trợ'}, status=405)

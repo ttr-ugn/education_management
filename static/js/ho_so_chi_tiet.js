@@ -47,14 +47,92 @@ let currentHsId = 1;
       }
     }
 
+    let allAvailableDocs = [];
+
+    function escapeDocHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function renderAvailableDocsList(keyword = '') {
+      const listEl = document.getElementById('availableDocsList');
+      const confirmBtn = document.getElementById('btnConfirmAddDoc');
+      const kw = String(keyword || '').trim().toLowerCase();
+      const filtered = allAvailableDocs.filter(d =>
+        !kw ||
+        (d.so_ky_hieu && d.so_ky_hieu.toLowerCase().includes(kw)) ||
+        (d.trich_yeu && d.trich_yeu.toLowerCase().includes(kw)) ||
+        (d.nguoi_ky && d.nguoi_ky.toLowerCase().includes(kw)) ||
+        (d.don_vi_soan_thao && d.don_vi_soan_thao.toLowerCase().includes(kw))
+      );
+
+      selectedAddDoc = null;
+      confirmBtn.disabled = true;
+
+      if (!filtered || filtered.length === 0) {
+        listEl.innerHTML = '<div style="padding: 24px; text-align: center; color: #64748b;">Không có văn bản đã ban hành nào khớp điều kiện tìm kiếm.</div>';
+        listEl.style.display = 'flex';
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(d => {
+        const hsBadge = d.ho_so_ma
+          ? `<span style="background: #fffbeb; color: #b45309; border: 1px solid #fde68a; font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 4px; margin-left: 6px;">Đang ở HS ${escapeDocHtml(d.ho_so_ma)} (chuyển sang HS này)</span>`
+          : `<span style="background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 4px; margin-left: 6px;">Chưa xếp hồ sơ</span>`;
+        return `
+          <div class="doc-choice-item" data-id="${d.van_ban_id}" data-source="${escapeDocHtml(d.nguon)}">
+            <input type="radio" name="docChoice" value="${d.van_ban_id}" style="margin-top: 3px;">
+            <div style="flex: 1;">
+              <div style="display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 6px;">
+                <div>
+                  <strong style="color: #003366; font-size: 14px;">${escapeDocHtml(d.so_ky_hieu)}</strong>
+                  ${hsBadge}
+                </div>
+                <span style="font-size: 12px; color: #64748b;">${escapeDocHtml(d.ngay_ban_hanh || '')}</span>
+              </div>
+              <div style="font-size: 13px; font-weight: 500; margin: 3px 0; color: #1e293b;">
+                ${escapeDocHtml(d.trich_yeu)}
+              </div>
+              <div style="font-size: 12px; color: #64748b;">
+                Người ký: <b>${escapeDocHtml(d.nguoi_ky)}</b> | Đơn vị: ${escapeDocHtml(d.don_vi_soan_thao)}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      listEl.style.display = 'flex';
+
+      listEl.querySelectorAll('.doc-choice-item').forEach(item => {
+        item.addEventListener('click', () => {
+          listEl.querySelectorAll('.doc-choice-item').forEach(x => x.classList.remove('selected'));
+          item.classList.add('selected');
+          const radio = item.querySelector('input[type="radio"]');
+          if (radio) radio.checked = true;
+          selectedAddDoc = {
+            id: item.dataset.id,
+            nguon: item.dataset.source
+          };
+          confirmBtn.disabled = false;
+        });
+      });
+    }
+
     function openAddDocModal() {
       const modal = document.getElementById('modalAddDoc');
       const loading = document.getElementById('availableDocsLoading');
       const listEl = document.getElementById('availableDocsList');
+      const searchEl = document.getElementById('availableDocsSearch');
       const confirmBtn = document.getElementById('btnConfirmAddDoc');
 
+      allAvailableDocs = [];
       selectedAddDoc = null;
       confirmBtn.disabled = true;
+      if (searchEl) searchEl.value = '';
       loading.style.display = 'block';
       listEl.style.display = 'none';
       listEl.innerHTML = '';
@@ -62,48 +140,11 @@ let currentHsId = 1;
 
       window.hoSoService.getAvailableVanBan(currentHsId).then(docs => {
         loading.style.display = 'none';
-        if (!docs || docs.length === 0) {
-          listEl.innerHTML = '<div style="padding: 24px; text-align: center; color: #64748b;">Hiện không có văn bản đã ban hành nào khả dụng để bổ sung.</div>';
-          listEl.style.display = 'flex';
-          return;
-        }
-
-        listEl.innerHTML = docs.map(d => `
-          <div class="doc-choice-item" data-id="${d.van_ban_id}" data-source="${d.nguon}">
-            <input type="radio" name="docChoice" value="${d.van_ban_id}" style="margin-top: 3px;">
-            <div style="flex: 1;">
-              <div style="display: flex; justify-content: space-between; align-items: baseline;">
-                <strong style="color: #003366; font-size: 14px;">${d.so_ky_hieu}</strong>
-                <span style="font-size: 12px; color: #64748b;">${d.ngay_ban_hanh || '2026-11-04'}</span>
-              </div>
-              <div style="font-size: 13px; font-weight: 500; margin: 3px 0; color: #1e293b;">
-                ${d.trich_yeu}
-              </div>
-              <div style="font-size: 12px; color: #64748b;">
-                Người ký: <b>${d.nguoi_ky}</b> | Đơn vị: ${d.don_vi_soan_thao}
-              </div>
-            </div>
-          </div>
-        `).join('');
-
-        listEl.style.display = 'flex';
-
-        listEl.querySelectorAll('.doc-choice-item').forEach(item => {
-          item.addEventListener('click', () => {
-            listEl.querySelectorAll('.doc-choice-item').forEach(x => x.classList.remove('selected'));
-            item.classList.add('selected');
-            const radio = item.querySelector('input[type="radio"]');
-            if (radio) radio.checked = true;
-            selectedAddDoc = {
-              id: item.dataset.id,
-              nguon: item.dataset.source
-            };
-            confirmBtn.disabled = false;
-          });
-        });
+        allAvailableDocs = Array.isArray(docs) ? docs : [];
+        renderAvailableDocsList('');
       }).catch(err => {
         loading.style.display = 'none';
-        listEl.innerHTML = `<div style="color: #ef4444; padding: 12px;">Lỗi: ${err.message}</div>`;
+        listEl.innerHTML = `<div style="color: #ef4444; padding: 12px;">Lỗi: ${escapeDocHtml(err.message)}</div>`;
         listEl.style.display = 'flex';
       });
     }
@@ -130,6 +171,7 @@ let currentHsId = 1;
         tbody.innerHTML = docs.map((d, idx) => {
           const stt = String(idx + 1).padStart(2, '0');
           const canDelete = (currentUserRole !== 'LANH_DAO' && !isDossierClosed);
+          const displayFileName = d.tep_dinh_kem ? String(d.tep_dinh_kem).split('/').pop() : 'Xem file';
           const previewBtn = `
             <button class="btn btn-outline-primary btn-sm btn-doc-preview" 
                     data-url="${d.preview_url}" 
@@ -137,7 +179,7 @@ let currentHsId = 1;
                     data-trich="${encodeURIComponent(d.trich_yeu)}"
                     style="padding: 2px 8px; font-size: 11.5px; border-radius: 4px; display: inline-flex; align-items: center; gap: 3px;" 
                     title="Xem nội dung trực tiếp">
-              ${d.tep_dinh_kem || 'Xem file'}
+              ${displayFileName}
             </button>
           `;
 
@@ -227,10 +269,18 @@ let currentHsId = 1;
         btnAdd.addEventListener('click', openAddDocModal);
       }
 
+      const searchAvailInput = document.getElementById('availableDocsSearch');
+      if (searchAvailInput) {
+        searchAvailInput.addEventListener('input', () => {
+          renderAvailableDocsList(searchAvailInput.value);
+        });
+      }
+
       const btnConfirmAdd = document.getElementById('btnConfirmAddDoc');
       if (btnConfirmAdd) {
         btnConfirmAdd.addEventListener('click', async () => {
           if (!selectedAddDoc) return;
+          btnConfirmAdd.disabled = true;
           try {
             await window.hoSoService.addVanBan(currentHsId, selectedAddDoc.id, selectedAddDoc.nguon);
             window.Toast.success('Đã bổ sung văn bản vào hồ sơ thành công!');
@@ -238,6 +288,7 @@ let currentHsId = 1;
             reloadDossierDocuments();
           } catch (err) {
             window.Toast.error(err.message || 'Lỗi bổ sung văn bản');
+            btnConfirmAdd.disabled = false;
           }
         });
       }

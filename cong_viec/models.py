@@ -1,5 +1,6 @@
 from django.db import models
 from authentication.models import NguoiDung
+from common.serializers import format_local_datetime
 
 class CongViec(models.Model):
     DO_UU_TIEN_CHOICES = [
@@ -77,10 +78,38 @@ class CongViec(models.Model):
             'ten_tep_dinh_kem': self.ten_tep_dinh_kem or '',
             'tai_dinh_kem_url': f'/api/cong-viec/{self.cong_viec_id}/tai-dinh-kem' if self.tep_dinh_kem else '',
             'xem_dinh_kem_url': f'/api/cong-viec/{self.cong_viec_id}/tai-dinh-kem?xem_truoc=1' if self.tep_dinh_kem else '',
-            'ngay_tao': self.ngay_tao.strftime('%Y-%m-%d %H:%M:%S') if self.ngay_tao else '',
+            'ngay_tao': format_local_datetime(self.ngay_tao, '%Y-%m-%d %H:%M:%S'),
+            'van_ban_tra_lai': [
+                {
+                    'id': vb.van_ban_id,
+                    'van_ban_id': vb.van_ban_id,
+                    'so_ky_hieu': vb.so_ky_hieu or '',
+                    'trich_yeu': vb.trich_yeu,
+                    'trang_thai': vb.trang_thai,
+                    'ly_do_chinh_sua': (
+                        (vb.y_kien_lanh_dao if vb.trang_thai == 'LANH_DAO_TRA_LAI' else vb.y_kien_van_thu)
+                        or vb.y_kien_lanh_dao
+                        or vb.y_kien_van_thu
+                        or ''
+                    ),
+                    'file_goc_ten': vb.file_goc_ten or '',
+                }
+                for vb in self.van_ban_du_thao.filter(
+                    trang_thai__in=['VAN_THU_TRA_LAI', 'LANH_DAO_TRA_LAI']
+                ).order_by('-ngay_tao')
+            ],
+            'van_ban_du_thao': [
+                {
+                    'id': vb.van_ban_id,
+                    'van_ban_id': vb.van_ban_id,
+                    'trich_yeu': vb.trich_yeu,
+                    'trang_thai': vb.trang_thai,
+                }
+                for vb in self.van_ban_du_thao.all().order_by('-ngay_tao')
+            ],
             'nhat_ky': [
                 {
-                    'thoi_gian': nk.thoi_gian.strftime('%d/%m/%Y %H:%M'),
+                    'thoi_gian': format_local_datetime(nk.thoi_gian, '%d/%m/%Y %H:%M'),
                     'nguoi_cap_nhat_ten': nk.nguoi_cap_nhat.ho_va_ten if nk.nguoi_cap_nhat else 'Cán bộ',
                     'tien_do_cu': nk.tien_do_cu,
                     'tien_do_moi': nk.tien_do_moi,

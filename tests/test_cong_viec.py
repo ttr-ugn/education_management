@@ -263,3 +263,39 @@ class CongViecAttachmentApiTestCase(TestCase):
         data = resp.json()
         self.assertTrue(data['thanh_cong'])
         self.assertTrue(any(d['so_ky_hieu'] == '999/QĐ-SGDĐT' for d in data['du_lieu']))
+
+    def test_assigned_task_notification_links_to_task_detail(self):
+        from thong_bao.models import ThongBao
+
+        resp = self.client.post(
+            '/api/cong-viec',
+            data={
+                'ten_cong_viec': 'Rà soát dữ liệu chuyên môn',
+                'nguoi_xu_ly_id': self.chuyen_vien.nguoi_dung_id,
+                'han_hoan_thanh': (date.today() + timedelta(days=5)).strftime('%Y-%m-%d'),
+                'noi_dung': 'Thực hiện rà soát báo cáo.',
+            },
+        )
+        self.assertEqual(resp.status_code, 200)
+        task_id = resp.json()['cong_viec_id']
+
+        notif = ThongBao.objects.filter(
+            nguoi_nhan=self.chuyen_vien,
+            tieu_de__icontains='Rà soát dữ liệu chuyên môn',
+        ).first()
+        self.assertIsNotNone(notif)
+        self.assertEqual(notif.lien_ket, f'/pages/cong-viec/danh-sach.html?id={task_id}')
+
+        # TaskDispatchService cũng trỏ về chi tiết công việc danh-sach.html?id=...
+        t2 = TaskDispatchService.create_task(
+            creator=self.van_thu,
+            ten_cong_viec='Nhiệm vụ via service',
+            assignee=self.chuyen_vien,
+            han_hoan_thanh=date.today() + timedelta(days=3),
+        )
+        notif2 = ThongBao.objects.filter(
+            nguoi_nhan=self.chuyen_vien,
+            tieu_de__icontains='Nhiệm vụ via service',
+        ).first()
+        self.assertIsNotNone(notif2)
+        self.assertEqual(notif2.lien_ket, f'/pages/cong-viec/danh-sach.html?id={t2.cong_viec_id}')

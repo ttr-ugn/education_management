@@ -21,6 +21,7 @@ urlpatterns = [
 
     # API
     path('api/van-ban-di', views.api_van_ban_di_list, name='api_van_ban_di_list'),
+    path('api/van-ban-di/next-number', views.api_van_ban_di_next_number, name='api_van_ban_di_next_number'),
     path('api/van-ban-di/chung-thuc-chu-ky-so', views.api_chung_thuc_chu_ky_so, name='api_chung_thuc_chu_ky_so'),
     path('api/van-ban-di/<int:van_ban_id>/ban-hanh', views.api_van_ban_di_ban_hanh, name='api_van_ban_di_ban_hanh'),
     path('api/van-ban-di/<int:van_ban_id>/ky-so', views.api_van_ban_di_ky_so, name='api_van_ban_di_ky_so'),

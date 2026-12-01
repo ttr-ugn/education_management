@@ -83,6 +83,28 @@
       border-bottom-right-radius: 2px;
       box-shadow: var(--shadow-sm);
     }
+    .chat-bubble-time {
+      font-size: 11px;
+      opacity: 0.72;
+      margin-top: 6px;
+      text-align: right;
+    }
+    .chat-history-divider {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: #64748b;
+      font-size: 11.5px;
+      font-weight: 600;
+      margin: 4px 0;
+    }
+    .chat-history-divider::before,
+    .chat-history-divider::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: #cbd5e1;
+    }
 
     /* CARD GỢI Ý MẪU VĂN BẢN */
     .template-card-deck {
@@ -641,7 +663,12 @@
                 <div class="chat-header-subtitle">● Trực tuyến | Tư vấn nghiệp vụ, thẩm quyền và biểu mẫu hành chính</div>
               </div>
             </div>
-            <span class="badge" style="background: rgba(255,255,255,0.2); color: #fff;">Chuẩn Nghị định 30/2020/NĐ-CP</span>
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+              <button type="button" id="btnClearHistory" class="btn btn-sm" style="display: none; background: rgba(255,255,255,0.16); color: #ffffff; border: 1px solid rgba(255,255,255,0.35); font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 6px; cursor: pointer;">
+                Xóa lịch sử
+              </button>
+              <span class="badge" style="background: rgba(255,255,255,0.2); color: #fff;">Chuẩn Nghị định 30/2020/NĐ-CP</span>
+            </div>
           </div>
 
           <!-- Danh sách tin nhắn -->
@@ -810,5 +837,5 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="/static/js/chatbot_main.js?v=20261111_21"></script>
+<script src="/static/js/chatbot_main.js?v=20261201_09"></script>
 {% endblock %}

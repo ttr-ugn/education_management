@@ -12,7 +12,7 @@ from django.conf import settings
 from .models import MauVanBan, LichSuChat
 from .services import ChatbotNLPService
 from van_ban.models import VanBanDi, VanBanDen
-from ho_so.models import HoSoLuuTru
+from ho_so.models import HoSoLuuTru, VanBanBanHanh
 from authentication.models import NguoiDung
 
 
@@ -46,15 +46,23 @@ def api_hoi_dap(request):
         user = NguoiDung.objects.filter(pk=user_id).first() if user_id else None
 
         result = ChatbotNLPService.process_message(question, user=user)
+        if not user and result.get('tin_nhan_id'):
+            anon_ids = list(request.session.get('anon_chat_ids', []))
+            anon_ids.append(result['tin_nhan_id'])
+            request.session['anon_chat_ids'] = anon_ids[-50:]
 
         response_payload = {
             'thanh_cong': True,
+            'tin_nhan_id': result.get('tin_nhan_id'),
+            'thoi_gian': result.get('thoi_gian', ''),
             'cau_tra_loi': result['answer'],
             'tra_loi': result['answer'],
             'intent': result['intent'],
             'mau_de_xuat': result['suggested_templates'],
             'goi_y_tiep_theo': result.get('next_suggestions', []),
             'du_lieu': {
+                'tin_nhan_id': result.get('tin_nhan_id'),
+                'thoi_gian': result.get('thoi_gian', ''),
                 'cau_tra_loi': result['answer'],
                 'tra_loi': result['answer'],
                 'intent': result['intent'],
@@ -225,21 +233,52 @@ def api_xem_truoc_tai_lieu(request, loai, item_id):
                 'thanh_cong': True,
                 'tieu_de': f"{vb.so_ky_hieu or 'Dự thảo'} - {vb.trich_yeu}",
                 'noi_dung_html': html_content,
-                'loai_tep': 'van_ban_di'
+                'loai_tep': 'van_ban_di',
+                'download_url': f"/api/van-ban-di/{vb.van_ban_id}/download",
             })
         except VanBanDi.DoesNotExist:
             return JsonResponse({'thanh_cong': False, 'thong_bao': 'Không tìm thấy văn bản đi'}, status=404)
+
+    elif loai == 'van_ban_ban_hanh':
+        try:
+            doc = VanBanBanHanh.objects.select_related('ho_so', 'van_ban_di').get(pk=item_id)
+            html_content = ChatbotNLPService.generate_van_ban_ban_hanh_preview_html(doc)
+            return JsonResponse({
+                'thanh_cong': True,
+                'tieu_de': f"{doc.so_ky_hieu} - {doc.trich_yeu}",
+                'noi_dung_html': html_content,
+                'loai_tep': 'van_ban_ban_hanh',
+                'download_url': f"/api/ho-so/van-ban/{doc.van_ban_id}/tai-ve",
+            })
+        except VanBanBanHanh.DoesNotExist:
+            return JsonResponse({'thanh_cong': False, 'thong_bao': 'Không tìm thấy văn bản trong hồ sơ'}, status=404)
+
+    elif loai == 'ho_so':
+        try:
+            hs = HoSoLuuTru.objects.get(pk=item_id)
+            html_content = ChatbotNLPService.generate_ho_so_html(hs)
+            return JsonResponse({
+                'thanh_cong': True,
+                'tieu_de': f"[{hs.ma_ho_so}] {hs.tieu_de}",
+                'noi_dung_html': html_content,
+                'loai_tep': 'ho_so',
+            })
+        except HoSoLuuTru.DoesNotExist:
+            return JsonResponse({'thanh_cong': False, 'thong_bao': 'Không tìm thấy hồ sơ lưu trữ'}, status=404)
 
     elif loai == 'van_ban_den':
         try:
             vd = VanBanDen.objects.get(pk=item_id)
             html = ChatbotNLPService.generate_van_ban_den_html(vd)
-            return JsonResponse({
+            payload = {
                 'thanh_cong': True,
                 'tieu_de': f"Số đến {vd.so_den} - {vd.trich_yeu}",
                 'noi_dung_html': html,
-                'loai_tep': 'van_ban_den'
-            })
+                'loai_tep': 'van_ban_den',
+            }
+            if vd.tep_dinh_kem_path or vd.tep_dinh_kem_ten:
+                payload['download_url'] = f"/api/van-ban-den/{vd.van_ban_id}/download"
+            return JsonResponse(payload)
         except VanBanDen.DoesNotExist:
             return JsonResponse({'thanh_cong': False, 'thong_bao': 'Không tìm thấy văn bản đến'}, status=404)
 
@@ -342,3 +381,38 @@ def api_upload_kho_luu_tru(request):
         'du_lieu': imported_items,
         'tong_so': MauVanBan.objects.count()
     })
+
+
+@csrf_exempt
+def api_lich_su_chat(request):
+    """Lấy hoặc xóa lịch sử hội thoại Chatbot theo đúng người dùng đăng nhập."""
+    user_id = request.session.get('user_id')
+    user = NguoiDung.objects.filter(pk=user_id).first() if user_id else None
+
+    if user:
+        qs = LichSuChat.objects.filter(nguoi_dung=user)
+    else:
+        anon_ids = request.session.get('anon_chat_ids', [])
+        qs = LichSuChat.objects.filter(nguoi_dung__isnull=True, tin_nhan_id__in=anon_ids) if anon_ids else LichSuChat.objects.none()
+
+    if request.method == 'GET':
+        recent = list(qs.order_by('-thoi_gian', '-tin_nhan_id')[:50])
+        recent.reverse()
+        items = [item.to_dict() for item in recent]
+        return JsonResponse({
+            'thanh_cong': True,
+            'du_lieu': items,
+            'tong_so': len(items),
+        })
+
+    elif request.method == 'DELETE':
+        deleted_count, _ = qs.delete()
+        if not user and 'anon_chat_ids' in request.session:
+            request.session['anon_chat_ids'] = []
+        return JsonResponse({
+            'thanh_cong': True,
+            'thong_bao': f'Đã xóa {deleted_count} lượt hội thoại lịch sử.',
+            'da_xoa': deleted_count,
+        })
+
+    return JsonResponse({'thanh_cong': False, 'thong_bao': 'Phương thức không hỗ trợ.'}, status=405)

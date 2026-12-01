@@ -98,3 +98,46 @@ class AuthenticationServiceTestCase(TestCase):
         self.van_thu.refresh_from_db()
         self.assertTrue(self.van_thu.check_password(temp_pw))
         self.assertEqual(self.van_thu.bat_buoc_doi_mat_khau, 1)
+
+    def test_register_api_notifies_active_van_thu(self):
+        import json
+        from thong_bao.models import ThongBao
+        from thong_bao.services import NotificationReadService
+
+        lanh_dao = NguoiDung.objects.create(
+            ten_dang_nhap="lanhdao_reg_test",
+            ho_va_ten="Lê Thị Bích Thuận",
+            email="thuan.reg@danang.gov.vn",
+            vai_tro=VaiTroNguoiDung.LANH_DAO,
+            trang_thai=TrangThaiNguoiDung.HOAT_DONG,
+        )
+        lanh_dao.set_password("Admin@123456")
+        lanh_dao.save()
+
+        resp = self.client.post(
+            "/api/auth/dang-ky",
+            data=json.dumps({
+                "ten_dang_nhap": "cv_moi_2026",
+                "mat_khau": "Pass12345",
+                "ho_va_ten": "Nguyễn Minh Tân",
+                "email": "tan.nm@danang.edu.vn",
+                "phong_ban": "Phòng Giáo dục Trung học",
+                "chuc_vu": "Chuyên viên",
+                "vai_tro": VaiTroNguoiDung.CHUYEN_VIEN,
+            }),
+            content_type="application/json",
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertTrue(resp.json()["thanh_cong"])
+
+        new_user = NguoiDung.objects.get(ten_dang_nhap="cv_moi_2026")
+        self.assertEqual(new_user.trang_thai, TrangThaiNguoiDung.CHO_DUYET)
+
+        vt_notifs = ThongBao.objects.filter(nguoi_nhan=self.van_thu)
+        self.assertEqual(vt_notifs.count(), 1)
+        notif = vt_notifs.first()
+        self.assertIn("Nguyễn Minh Tân", notif.tieu_de)
+        self.assertEqual(notif.lien_ket, f"/pages/admin/duyet-tai-khoan.html?id={new_user.nguoi_dung_id}")
+        self.assertEqual(NotificationReadService.get_unread_count(self.van_thu), 1)
+        self.assertEqual(NotificationReadService.get_unread_count(lanh_dao), 0)
+

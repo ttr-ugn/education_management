@@ -21,7 +21,7 @@ from common.constants import (
     MucDoUuTien,
     VaiTroNguoiDung,
 )
-from common.validators import validate_date_range, validate_file_upload
+from common.validators import validate_date_range, validate_file_upload, save_uploaded_media_file
 from common.security import sanitize_input_text
 
 
@@ -89,33 +89,16 @@ class TaskAttachmentService:
     @classmethod
     def save_uploaded_attachment(cls, uploaded_file) -> Tuple[str, str]:
         """Kiểm tra và lưu tệp văn bản đính kèm vào MEDIA_ROOT/cong_viec_dinh_kem."""
-        raw_name = getattr(uploaded_file, 'name', '') or ''
-        file_size = getattr(uploaded_file, 'size', 0) or 0
-
-        is_valid, err_msg = validate_file_upload(
-            raw_name,
-            file_size,
-            allowed_extensions=cls.ALLOWED_EXTENSIONS,
-            max_size_mb=cls.MAX_SIZE_MB,
-        )
-        if not is_valid:
-            raise TaskServiceException(err_msg or "Tệp văn bản đính kèm không hợp lệ.")
-
-        base_name = os.path.basename(raw_name).strip()
-        stem, ext = os.path.splitext(base_name)
-        safe_stem = re.sub(r'[^A-Za-z0-9._-]+', '_', stem).strip('._') or 'van_ban'
-        disk_filename = f"{uuid.uuid4().hex[:8]}_{safe_stem}{ext.lower()}"
-
-        upload_dir = Path(settings.MEDIA_ROOT) / cls.SUBDIR
-        upload_dir.mkdir(parents=True, exist_ok=True)
-        dest_path = upload_dir / disk_filename
-
-        with open(dest_path, 'wb+') as destination:
-            for chunk in uploaded_file.chunks():
-                destination.write(chunk)
-
-        media_prefix = settings.MEDIA_URL.rstrip('/')
-        return f"{media_prefix}/{cls.SUBDIR}/{disk_filename}", base_name[:255]
+        try:
+            media_url, _, display_name, _ = save_uploaded_media_file(
+                uploaded_file,
+                subdir=cls.SUBDIR,
+                allowed_extensions=cls.ALLOWED_EXTENSIONS,
+                max_size_mb=cls.MAX_SIZE_MB,
+            )
+            return media_url, display_name
+        except ValueError as exc:
+            raise TaskServiceException(str(exc))
 
     @classmethod
     def normalize_existing_attachment(
@@ -276,7 +259,7 @@ class TaskDispatchService:
                     muc_do='Quan trọng' if do_uu_tien in ('CAO', 'KHAN_CAP') else 'Bình thường',
                     nguoi_gui=creator,
                     nguoi_nhan=assignee,
-                    lien_ket=f"/pages/cong-viec/xu-ly.html?id={task.cong_viec_id}",
+                    lien_ket=f"/pages/cong-viec/danh-sach.html?id={task.cong_viec_id}",
                 )
             if creator and assignee and creator.pk != assignee.pk:
                 ThongBao.objects.create(

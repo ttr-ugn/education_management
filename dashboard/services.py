@@ -13,6 +13,7 @@ from cong_viec.models import CongViec
 from ho_so.models import HoSoLuuTru, VanBanBanHanh
 from authentication.models import NguoiDung
 from dashboard.models import NhatKyHeThong
+from common.serializers import format_local_datetime
 from common.constants import (
     TrangThaiVanBanDi,
     TrangThaiVanBanDen,
@@ -150,7 +151,7 @@ class DashboardMetricsService:
                 'id': log.id,
                 'hanh_dong': log.hanh_dong,
                 'chi_tiet': log.chi_tiet or '',
-                'thoi_gian': log.thoi_gian.strftime('%d/%m/%Y %H:%M:%S') if log.thoi_gian else '',
+                'thoi_gian': format_local_datetime(log.thoi_gian, '%d/%m/%Y %H:%M:%S'),
             }
             for log in logs
         ]

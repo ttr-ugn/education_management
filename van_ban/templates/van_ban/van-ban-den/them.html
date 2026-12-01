@@ -110,7 +110,7 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="../../js/mock/du-lieu-van-ban.js"></script>
+<script src="../../js/mock/du-lieu-van-ban.js?v=20261201_01"></script>
 
 <script>
     document.addEventListener('DOMContentLoaded', async () => {
@@ -134,23 +134,33 @@
           return;
         }
 
-        const newDoc = await window.vanBanDenService.create({
-          so_ky_hieu,
-          co_quan_gui,
-          trich_yeu,
-          loai_van_ban: document.getElementById('loai_van_ban').value,
-          ngay_ban_hanh: document.getElementById('ngay_ban_hanh').value,
-          ngay_den: document.getElementById('ngay_den').value,
-          do_khan: document.getElementById('do_khan').value,
-          do_mat: document.getElementById('do_mat').value,
-          han_xu_ly: document.getElementById('han_xu_ly').value,
-          ten_tep: document.getElementById('tep_dinh_kem').files[0]?.name || 'VanBanDen_Scan.pdf'
-        });
+        const formData = new FormData();
+        formData.append('so_ky_hieu', so_ky_hieu);
+        formData.append('co_quan_gui', co_quan_gui);
+        formData.append('co_quan_ban_hanh', co_quan_gui);
+        formData.append('trich_yeu', trich_yeu);
+        formData.append('loai_van_ban', document.getElementById('loai_van_ban').value);
+        formData.append('ngay_ban_hanh', document.getElementById('ngay_ban_hanh').value);
+        formData.append('ngay_den', document.getElementById('ngay_den').value);
+        formData.append('do_khan', document.getElementById('do_khan').value);
+        formData.append('do_mat', document.getElementById('do_mat').value);
+        formData.append('han_xu_ly', document.getElementById('han_xu_ly').value);
 
-        window.Toast.success(`Đã tiếp nhận văn bản thành công (Số đến: ${newDoc.so_den})!`);
-        setTimeout(() => {
-          window.location.replace('danh-sach.html');
-        }, 1000);
+        const uploadedFile = document.getElementById('tep_dinh_kem').files[0];
+        if (uploadedFile) {
+          formData.append('tep_dinh_kem', uploadedFile);
+          formData.append('ten_tep', uploadedFile.name);
+        }
+
+        try {
+          const newDoc = await window.vanBanDenService.create(formData);
+          window.Toast.success(`Đã tiếp nhận văn bản thành công (Số đến: ${newDoc.so_den})!`);
+          setTimeout(() => {
+            window.location.replace('danh-sach.html');
+          }, 1000);
+        } catch (err) {
+          window.Toast.error(err.message || 'Lỗi khi tiếp nhận văn bản đến.');
+        }
       });
     });
   </script>

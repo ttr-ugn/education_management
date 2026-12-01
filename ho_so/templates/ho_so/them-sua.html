@@ -58,7 +58,7 @@
 
                 <div class="d-flex justify-content-end gap-2 mt-4">
                   <a href="danh-sach.html" class="btn btn-secondary">Hủy</a>
-                  <button type="submit" class="btn btn-primary">
+                  <button type="submit" id="btnSubmitHoSo" class="btn btn-primary">
                      Khởi tạo hồ sơ
                   </button>
                 </div>
@@ -69,7 +69,7 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="../../js/mock/du-lieu-ho-so.js"></script>
+<script src="../../js/mock/du-lieu-ho-so.js?v=20261201_07"></script>
 
 <script>
     document.addEventListener('DOMContentLoaded', async () => {
@@ -83,20 +83,59 @@
       }
 
       document.getElementById('don_vi').value = user.phong_ban || 'Văn phòng Sở GD&ĐT';
+      const urlParams = new URLSearchParams(window.location.search);
+      const editId = urlParams.get('id');
+      const maInput = document.getElementById('ma_ho_so');
+      const submitBtn = document.getElementById('btnSubmitHoSo');
+
+      if (editId) {
+        try {
+          const existing = await window.hoSoService.getById(editId);
+          if (existing) {
+            document.querySelector('.page-title').textContent = 'Cập nhật hồ sơ lưu trữ';
+            submitBtn.textContent = 'Lưu thay đổi hồ sơ';
+            document.getElementById('tieu_de').value = existing.tieu_de || '';
+            maInput.value = existing.ma_ho_so || '';
+            maInput.readOnly = true;
+            document.getElementById('nam_tai_lieu').value = existing.nam_tai_lieu || 2026;
+            document.getElementById('thoi_han_bao_quan').value = existing.thoi_han_bao_quan || '10 năm';
+            document.getElementById('don_vi').value = existing.don_vi || user.phong_ban || 'Văn phòng Sở GD&ĐT';
+            document.getElementById('mo_ta').value = existing.mo_ta || '';
+          }
+        } catch (err) {
+          window.Toast.error(err.message || 'Không tải được thông tin hồ sơ.');
+        }
+      } else {
+        try {
+          const allList = await window.hoSoService.getAll();
+          const curYear = parseInt(document.getElementById('nam_tai_lieu').value) || 2026;
+          const usedCodes = new Set((allList || []).map(x => String(x.ma_ho_so || '').trim().toUpperCase()));
+          let seq = (allList ? allList.length : 0) + 1;
+          let candidate = `HS-${curYear}-VP-${String(seq).padStart(3, '0')}`;
+          while (usedCodes.has(candidate.toUpperCase())) {
+            seq += 1;
+            candidate = `HS-${curYear}-VP-${String(seq).padStart(3, '0')}`;
+          }
+          if (!maInput.value.trim()) {
+            maInput.value = candidate;
+          }
+        } catch (_) {}
+      }
 
       const form = document.getElementById('createHoSoForm');
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
         const tieu_de = document.getElementById('tieu_de').value.trim();
-        const ma_ho_so = document.getElementById('ma_ho_so').value.trim();
+        const ma_ho_so = maInput.value.trim();
 
         if (!tieu_de || !ma_ho_so) {
           window.Toast.warning('Vui lòng điền tiêu đề và mã số hồ sơ.');
           return;
         }
 
+        if (submitBtn) submitBtn.disabled = true;
         try {
-          await window.hoSoService.create({
+          const payload = {
             tieu_de,
             ma_ho_so,
             nam_tai_lieu: parseInt(document.getElementById('nam_tai_lieu').value) || 2026,
@@ -104,14 +143,22 @@
             don_vi: document.getElementById('don_vi').value.trim(),
             nguoi_lap: user.ho_va_ten,
             mo_ta: document.getElementById('mo_ta').value.trim()
-          });
+          };
 
-          window.Toast.success('Đã khởi tạo hồ sơ lưu trữ mới thành công!');
+          if (editId) {
+            await window.hoSoService.update(editId, payload);
+            window.Toast.success('Đã cập nhật hồ sơ lưu trữ thành công!');
+          } else {
+            await window.hoSoService.create(payload);
+            window.Toast.success('Đã khởi tạo hồ sơ lưu trữ mới thành công!');
+          }
           setTimeout(() => {
             window.location.replace('danh-sach.html');
           }, 800);
         } catch (err) {
           window.Toast.error(err.message || 'Lỗi khi tạo hồ sơ lưu trữ');
+        } finally {
+          if (submitBtn) submitBtn.disabled = false;
         }
       });
     });

@@ -90,6 +90,7 @@ urlpatterns = [
     # Văn bản đi
     path('api/van-ban-di', vb_views.api_van_ban_di_list, name='api_van_ban_di'),
     path('api/van-ban-di/', vb_views.api_van_ban_di_list, name='api_van_ban_di_slash'),
+    path('api/van-ban-di/next-number', vb_views.api_van_ban_di_next_number, name='api_van_ban_di_next_number'),
     path('api/van-ban-di/chung-thuc-chu-ky-so', vb_views.api_chung_thuc_chu_ky_so, name='api_chung_thuc_chu_ky_so'),
     path('api/van-ban-di/<int:van_ban_id>', vb_views.api_van_ban_di_detail, name='api_van_ban_di_detail'),
     path('api/van-ban-di/<int:van_ban_id>/trang-thai', vb_views.api_van_ban_di_trang_thai, name='api_van_ban_di_trang_thai'),
@@ -104,6 +105,7 @@ urlpatterns = [
     # Văn bản đến
     path('api/van-ban-den', vb_views.api_van_ban_den_list, name='api_van_ban_den'),
     path('api/van-ban-den/<int:van_ban_id>', vb_views.api_van_ban_den_detail, name='api_van_ban_den_detail'),
+    path('api/van-ban-den/<int:van_ban_id>/download', vb_views.api_van_ban_den_download, name='api_van_ban_den_download'),
     path('api/van-ban-den/<int:van_ban_id>/phan-cong', vb_views.api_van_ban_den_phan_cong, name='api_van_ban_den_phan_cong'),
 
     # Công việc
@@ -138,6 +140,7 @@ urlpatterns = [
     # Chatbot & Mẫu văn bản
     path('api/chatbot', cb_views.api_hoi_dap, name='api_chatbot'),
     path('api/chatbot/hoi-dap', cb_views.api_hoi_dap, name='api_chatbot_hoi_dap'),
+    path('api/chatbot/lich-su', cb_views.api_lich_su_chat, name='api_chatbot_lich_su'),
     path('api/chatbot/kho-mau', cb_views.api_kho_mau, name='api_chatbot_kho_mau'),
     path('api/chatbot/mau-van-ban/<int:mau_id>', cb_views.api_mau_van_ban_detail, name='api_chatbot_mau_detail'),
     path('api/chatbot/mau-van-ban/<int:mau_id>/tai-ve', cb_views.api_mau_van_ban_tai_ve, name='api_chatbot_mau_tai_ve'),

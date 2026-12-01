@@ -5,8 +5,8 @@
 {% block content %}
 <div class="page-header">
           <div>
-            <h1 class="page-title">Khởi tạo & Soạn thảo văn bản đi mới</h1>
-            <p class="page-subtitle">Dành cho Chuyên viên các phòng ban soạn thảo công văn, tờ trình hoặc kế hoạch công tác</p>
+            <h1 class="page-title" id="pageHeadingTitle">Khởi tạo & Soạn thảo văn bản đi mới</h1>
+            <p class="page-subtitle" id="pageHeadingSubtitle">Dành cho Chuyên viên các phòng ban soạn thảo công văn, tờ trình hoặc kế hoạch công tác</p>
           </div>
           <a href="danh-sach.html" class="btn btn-secondary">Quay lại danh sách</a>
         </div>
@@ -14,9 +14,20 @@
         <div style="max-width: 880px; margin: 0 auto;">
           <div class="card">
             <div class="card-header">
-              <h2 class="card-title">Phiếu trình dự thảo văn bản đi</h2>
+              <h2 class="card-title" id="draftCardTitle">Phiếu trình dự thảo văn bản đi</h2>
             </div>
             <div class="card-body">
+              <div id="returnedDocAlert" style="display: none; background: #fef2f2; border: 1px solid #fecaca; border-left: 4px solid #dc2626; border-radius: 8px; padding: 14px 18px; margin-bottom: 18px;">
+                <div style="font-weight: 700; color: #991b1b; font-size: 14px;" id="returnedDocTitle">
+                  VĂN BẢN BỊ TRẢ LẠI YÊU CẦU CHỈNH SỬA
+                </div>
+                <div style="font-size: 13px; color: #7f1d1d; margin-top: 6px;">
+                  <b>Lý do trả lại:</b> <span id="returnedDocReason">Chưa có ghi chú</span>
+                </div>
+                <div style="font-size: 12px; color: #b91c1c; margin-top: 6px;">
+                  Vui lòng chỉnh sửa nội dung hoặc đính kèm tệp mới rồi nhấn <b>"Cập nhật & Gửi lại Văn thư kiểm tra"</b>.
+                </div>
+              </div>
               <div id="linkedTaskBanner" style="display: none; background: #f0fdf4; border: 1px solid #86efac; border-left: 4px solid #22c55e; border-radius: 8px; padding: 14px 18px; margin-bottom: 20px;">
                 <div style="font-weight: 700; color: #15803d; font-size: 14px;">
                    VĂN BẢN XỬ LÝ NHIỆM VỤ ĐƯỢC GIAO: <span id="linkedTaskName">...</span>
@@ -87,15 +98,16 @@
                   </div>
 
                   <div class="form-group" style="grid-column: span 2;">
-                    <label class="form-label required">Tệp dự thảo đính kèm (DOCX / PDF)</label>
-                    <input type="file" id="tep_dinh_kem" class="form-control" accept=".doc,.docx,.pdf" required>
-                    <div class="form-hint">Đính kèm bản thảo có đầy đủ thể thức theo Nghị định 30/2020/NĐ-CP.</div>
+                    <label class="form-label required" id="fileLabel">Tệp dự thảo đính kèm (DOC / DOCX / PDF)</label>
+                    <input type="file" id="tep_dinh_kem" class="form-control" accept=".doc,.docx,.pdf,.txt" required>
+                    <div id="currentFileInfo" style="display: none; margin-top: 8px; padding: 8px 12px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12.5px; color: #334155;"></div>
+                    <div class="form-hint" id="fileHint">Đính kèm bản thảo có đầy đủ thể thức theo Nghị định 30/2020/NĐ-CP.</div>
                   </div>
                 </div>
 
                 <div class="d-flex justify-content-end gap-2 mt-4">
                   <a href="danh-sach.html" class="btn btn-secondary">Hủy bỏ</a>
-                  <button type="submit" class="btn btn-primary">
+                  <button type="submit" class="btn btn-primary" id="btnSubmitDraft">
                      Trình Lãnh đạo phê duyệt
                   </button>
                 </div>
@@ -106,7 +118,7 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="../../js/mock/du-lieu-van-ban.js"></script>
+<script src="../../js/mock/du-lieu-van-ban.js?v=20261201_04"></script>
 
 <script>
     document.addEventListener('DOMContentLoaded', async () => {
@@ -118,6 +130,7 @@
       // 1. Tải danh sách công việc được giao vào Combobox
       const selectTask = document.getElementById('select_cong_viec');
       const urlParams = new URLSearchParams(window.location.search);
+      const editDocId = urlParams.get('id');
       const urlTaskId = urlParams.get('cong_viec_id');
       const urlTaskName = urlParams.get('ten_cong_viec');
 
@@ -169,8 +182,84 @@
 
       selectTask.addEventListener('change', handleTaskSelection);
 
-      // Nếu chuyển từ trang công việc sang có sẵn ID trong URL -> tự chọn trong combobox
-      if (urlTaskId) {
+      let existingDoc = null;
+      if (editDocId) {
+        try {
+          existingDoc = await window.vanBanDiService.getById(editDocId);
+        } catch (err) {
+          window.Toast.error(err.message || 'Không tìm thấy văn bản đi cần chỉnh sửa.');
+        }
+      }
+
+      if (existingDoc) {
+        document.getElementById('pageHeadingTitle').textContent = 'Chỉnh sửa & Gửi lại dự thảo văn bản đi';
+        document.getElementById('pageHeadingSubtitle').textContent = 'Cập nhật lại nội dung và tệp dự thảo theo ý kiến góp ý của Văn thư / Lãnh đạo';
+        document.getElementById('draftCardTitle').textContent = `Cập nhật phiếu trình dự thảo #${existingDoc.id || existingDoc.van_ban_id}`;
+        document.getElementById('btnSubmitDraft').textContent = 'Cập nhật & Gửi lại Văn thư kiểm tra';
+
+        if (existingDoc.trang_thai === 'VAN_THU_TRA_LAI' || existingDoc.trang_thai === 'LANH_DAO_TRA_LAI') {
+          const alertEl = document.getElementById('returnedDocAlert');
+          const titleEl = document.getElementById('returnedDocTitle');
+          const reasonEl = document.getElementById('returnedDocReason');
+          titleEl.textContent = existingDoc.trang_thai === 'VAN_THU_TRA_LAI'
+            ? 'VĂN THƯ TRẢ LẠI DỰ THẢO YÊU CẦU CHỈNH SỬA'
+            : 'LÃNH ĐẠO SỞ TRẢ LẠI DỰ THẢO YÊU CẦU CHỈNH SỬA';
+          reasonEl.textContent = existingDoc.ly_do_chinh_sua || 'Vui lòng kiểm tra lại thể thức và nội dung tệp dự thảo.';
+          alertEl.style.display = 'block';
+        }
+
+        if (existingDoc.cong_viec_id) {
+          selectTask.value = String(existingDoc.cong_viec_id);
+        }
+        document.getElementById('trich_yeu').value = existingDoc.trich_yeu || '';
+        document.getElementById('loai_van_ban').value = existingDoc.loai_van_ban || 'Công văn';
+        const lanhDaoSel = document.getElementById('lanh_dao_ky');
+        const savedLeader = existingDoc.lanh_dao_ky_ten || existingDoc.lanh_dao_ky || '';
+        if (savedLeader) {
+          const matchedOpt = Array.from(lanhDaoSel.options).find(
+            o => o.value === savedLeader || o.value.includes(savedLeader) || savedLeader.includes(o.value.split('(')[0].trim())
+          );
+          if (matchedOpt) {
+            lanhDaoSel.value = matchedOpt.value;
+          } else {
+            const extraOpt = document.createElement('option');
+            extraOpt.value = savedLeader;
+            extraOpt.textContent = savedLeader;
+            lanhDaoSel.appendChild(extraOpt);
+            lanhDaoSel.value = savedLeader;
+          }
+        }
+        document.getElementById('don_vi_soan_thao').value = existingDoc.don_vi_soan_thao || user.phong_ban || '';
+        document.getElementById('do_khan').value = existingDoc.do_khan || 'Bình thường';
+        document.getElementById('noi_nhan').value = existingDoc.noi_nhan || '';
+
+        const fileInputEl = document.getElementById('tep_dinh_kem');
+        fileInputEl.removeAttribute('required');
+        document.getElementById('fileLabel').classList.remove('required');
+        if (existingDoc.file_goc_ten) {
+          const fileInfoEl = document.getElementById('currentFileInfo');
+          fileInfoEl.replaceChildren();
+          fileInfoEl.append('Tệp hiện tại trên hệ thống: ');
+          const boldName = document.createElement('b');
+          boldName.textContent = existingDoc.file_goc_ten;
+          fileInfoEl.appendChild(boldName);
+          if (existingDoc.file_goc_url) {
+            const dlLink = document.createElement('a');
+            dlLink.href = existingDoc.file_goc_url;
+            dlLink.target = '_blank';
+            dlLink.style.marginLeft = '10px';
+            dlLink.style.color = '#0284c7';
+            dlLink.style.fontWeight = '600';
+            dlLink.textContent = 'Tải về xem lại';
+            fileInfoEl.appendChild(dlLink);
+          }
+          fileInfoEl.style.display = 'block';
+          document.getElementById('fileHint').textContent = 'Chọn tệp mới nếu muốn thay thế tệp hiện tại, hoặc để trống nếu giữ nguyên tệp cũ.';
+        }
+        if (selectTask.value) {
+          handleTaskSelection();
+        }
+      } else if (urlTaskId) {
         selectTask.value = urlTaskId;
         handleTaskSelection();
       }
@@ -193,6 +282,12 @@
         const fileInput = document.getElementById('tep_dinh_kem');
         const file = fileInput.files[0];
 
+        if (!editDocId && !file) {
+          window.Toast.warning('Vui lòng chọn tệp dự thảo đính kèm (DOC / DOCX / PDF)!');
+          fileInput.focus();
+          return;
+        }
+
         const formData = new FormData();
         formData.append('trich_yeu', trich_yeu);
         formData.append('loai_van_ban', loai_van_ban);
@@ -210,15 +305,19 @@
         if (file) {
           formData.append('tep_dinh_kem', file);
           formData.append('ten_tep', file.name);
-        } else {
-          formData.append('ten_tep', 'DuThaoVanBan.docx');
         }
 
         try {
-          await window.vanBanDiService.create(formData);
-          window.Toast.success(selectedTaskId 
-            ? 'Đã gửi trình dự thảo và liên kết cập nhật tiến độ công việc thành công!' 
-            : 'Đã gửi trình dự thảo văn bản tới Văn thư kiểm tra thành công!');
+          if (editDocId) {
+            formData.append('resubmit', '1');
+            await window.vanBanDiService.update(editDocId, formData);
+            window.Toast.success('Đã cập nhật & gửi lại dự thảo tới Văn thư kiểm tra thành công!');
+          } else {
+            await window.vanBanDiService.create(formData);
+            window.Toast.success(selectedTaskId
+              ? 'Đã gửi trình dự thảo và liên kết cập nhật tiến độ công việc thành công!'
+              : 'Đã gửi trình dự thảo văn bản tới Văn thư kiểm tra thành công!');
+          }
           setTimeout(() => {
             window.location.replace('danh-sach.html');
           }, 1000);

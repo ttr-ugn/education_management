@@ -170,11 +170,24 @@ window.ENABLE_MOCK_BANNER = true; // Biến cấu hình hiển thị banner cả
   ];
 
   // ==========================================
-  // SERVICE VĂN BẢN ĐẾN
+  // SERVICE VĂN BẢN ĐẾN (KẾT NỐI REAL API)
   // ==========================================
   const vanBanDenService = {
-    // TODO(nhóm): thay bằng api.get('/api/van-ban-den', filters)
     getAll: async function (filters = {}) {
+      try {
+        if (window.api && typeof window.api.get === 'function') {
+          const res = await window.api.get('/api/van-ban-den', filters);
+          if (res && res.thanh_cong) {
+            return (res.du_lieu || []).map(item => ({
+              ...item,
+              id: item.id || item.van_ban_id,
+              van_ban_id: item.van_ban_id || item.id
+            }));
+          }
+        }
+      } catch (err) {
+        console.warn('Dùng dữ liệu văn bản đến dự phòng:', err.message);
+      }
       let result = [...MOCK_VAN_BAN_DEN];
       if (filters.q) {
         const q = filters.q.toLowerCase();
@@ -193,15 +206,32 @@ window.ENABLE_MOCK_BANNER = true; // Biến cấu hình hiển thị banner cả
       return result;
     },
 
-    // TODO(nhóm): thay bằng api.get(`/api/van-ban-den/${id}`)
     getById: async function (id) {
+      try {
+        if (window.api && typeof window.api.get === 'function') {
+          const res = await window.api.get('/api/van-ban-den/' + id);
+          if (res && res.thanh_cong) return res.du_lieu;
+        }
+      } catch (err) {
+        console.warn('Lỗi chi tiết VB đến:', err.message);
+      }
       const item = MOCK_VAN_BAN_DEN.find(doc => doc.id === parseInt(id));
       if (!item) throw new Error('Không tìm thấy văn bản đến.');
       return { ...item };
     },
 
-    // TODO(nhóm): thay bằng api.post('/api/van-ban-den', data)
     create: async function (data) {
+      if (window.api && typeof window.api.post === 'function') {
+        let payload = data;
+        if (!(data instanceof FormData)) {
+          payload = new FormData();
+          for (const [k, v] of Object.entries(data)) {
+            if (v !== undefined && v !== null) payload.append(k, v);
+          }
+        }
+        const res = await window.api.post('/api/van-ban-den', payload);
+        if (res && res.thanh_cong) return res.du_lieu;
+      }
       const newId = MOCK_VAN_BAN_DEN.length ? Math.max(...MOCK_VAN_BAN_DEN.map(d => d.id)) + 1 : 1;
       const newDoc = {
         id: newId,
@@ -226,8 +256,11 @@ window.ENABLE_MOCK_BANNER = true; // Biến cấu hình hiển thị banner cả
       return newDoc;
     },
 
-    // TODO(nhóm): thay bằng api.post(`/api/van-ban-den/${id}/phan-cong`, assignData)
     assign: async function (id, assignData) {
+      if (window.api && typeof window.api.post === 'function') {
+        const res = await window.api.post('/api/van-ban-den/' + id + '/phan-cong', assignData);
+        if (res && res.thanh_cong) return res;
+      }
       const doc = MOCK_VAN_BAN_DEN.find(d => d.id === parseInt(id));
       if (!doc) throw new Error('Không tìm thấy văn bản để phân công.');
       doc.nguoi_phan_cong = assignData.nguoi_phan_cong || 'Lãnh đạo Sở';
@@ -290,6 +323,21 @@ window.ENABLE_MOCK_BANNER = true; // Biến cấu hình hiển thị banner cả
       return data;
     },
 
+    update: async function (id, data) {
+      if (window.api && typeof window.api.post === 'function') {
+        let payload = data;
+        if (!(data instanceof FormData)) {
+          payload = new FormData();
+          for (const [k, v] of Object.entries(data)) {
+            if (v !== undefined && v !== null) payload.append(k, v);
+          }
+        }
+        const res = await window.api.post('/api/van-ban-di/' + id, payload);
+        if (res && res.thanh_cong) return res.du_lieu;
+      }
+      return data;
+    },
+
     forwardToLeader: async function (id, note = '') {
       if (window.api && typeof window.api.post === 'function') {
         return await window.api.post('/api/van-ban-di/' + id + '/trinh-lanh-dao', { ghi_chu: note });
@@ -326,7 +374,13 @@ window.ENABLE_MOCK_BANNER = true; // Biến cấu hình hiển thị banner cả
     publish: async function (id, publishData) {
       if (window.api && typeof window.api.post === 'function') {
         const res = await window.api.post('/api/van-ban-di/' + id + '/ban-hanh', publishData);
-        if (res && res.thanh_cong) return res.du_lieu;
+        if (res && res.thanh_cong) {
+          return {
+            ...(res.du_lieu || {}),
+            ho_so: res.ho_so || null,
+            thong_bao_ban_hanh: res.thong_bao || ''
+          };
+        }
       }
       const doc = MOCK_VAN_BAN_DI.find(d => d.id === parseInt(id));
       if (doc) doc.trang_thai = 'DA_BAN_HANH';

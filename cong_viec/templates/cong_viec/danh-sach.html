@@ -545,6 +545,9 @@
 
 
 
+        <!-- CẢNH BÁO VĂN BẢN DỰ THẢO BỊ TRẢ LẠI -->
+        <div id="returnedDocsFromClerkBanner" style="display: none; margin-bottom: 16px;"></div>
+
         <!-- DATA TABLE -->
 
         <div class="card">
@@ -650,6 +653,11 @@
           <div style="background: #f1f5f9; padding: 10px; border-radius: 6px; font-size: 13px; color: #1e293b;" id="modalResult">Chưa có báo cáo</div>
         </div>
 
+        <div style="margin-bottom: 16px;" id="modalReturnedDocsBox" hidden>
+          <div style="font-size: 12px; font-weight: 700; color: #991b1b; margin-bottom: 4px;">Văn bản dự thảo bị trả lại cần chỉnh sửa:</div>
+          <div id="modalReturnedDocsList" style="display: flex; flex-direction: column; gap: 6px;"></div>
+        </div>
+
         <div style="margin-bottom: 16px;" id="modalFeedbackBox">
           <div style="font-size: 12px; font-weight: 600; color: #15803d; margin-bottom: 4px;">Đánh giá của Lãnh đạo:</div>
           <div style="background: #f0fdf4; border: 1px solid #bbf7d0; padding: 10px; border-radius: 6px; font-size: 13px; color: #166534;" id="modalFeedback">...</div>
@@ -683,5 +691,5 @@
   }
 </script>
 <script src="/js/mock/du-lieu-cong-viec.js?v=20261201_01"></script>
-<script src="/static/js/cong_viec_danh_sach.js?v=20261201_01"></script>
+<script src="/static/js/cong_viec_danh_sach.js?v=20261201_04"></script>
 {% endblock %}

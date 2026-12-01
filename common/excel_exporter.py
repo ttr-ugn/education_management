@@ -7,6 +7,8 @@ import csv
 import io
 from datetime import datetime
 from typing import List, Dict, Any, Optional
+from django.utils import timezone
+from common.serializers import format_local_datetime
 
 
 class ExcelExporter:
@@ -30,7 +32,7 @@ class ExcelExporter:
 
         if title:
             writer.writerow([title.upper()])
-            writer.writerow([f"Ngày trích xuất: {datetime.now().strftime('%d/%m/%Y %H:%M:%S')}"])
+            writer.writerow([f"Ngày trích xuất: {format_local_datetime(timezone.localtime(), '%d/%m/%Y %H:%M:%S')}"])
             writer.writerow([])  # Dòng trống phân cách
 
         writer.writerow(headers)
@@ -40,7 +42,7 @@ class ExcelExporter:
                 if item is None:
                     formatted_row.append('')
                 elif isinstance(item, datetime):
-                    formatted_row.append(item.strftime('%d/%m/%Y %H:%M'))
+                    formatted_row.append(format_local_datetime(item, '%d/%m/%Y %H:%M'))
                 else:
                     formatted_row.append(str(item))
             writer.writerow(formatted_row)

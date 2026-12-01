@@ -136,7 +136,33 @@ class UserService:
         )
         user.set_password(mat_khau)
         user.save()
+        if not auto_activate:
+            cls.notify_pending_registration(user)
         return user, None
+
+    @staticmethod
+    def notify_pending_registration(user: NguoiDung) -> None:
+        """Gửi thông báo tới các tài khoản Văn thư đang hoạt động khi có đăng ký chờ duyệt."""
+        if not user or user.trang_thai != TrangThaiNguoiDung.CHO_DUYET:
+            return
+        try:
+            from thong_bao.services import NotificationPushService
+            role_label = VaiTroNguoiDung.get_label(user.vai_tro)
+            dept = user.phong_ban or "Chưa rõ đơn vị"
+            display_name = user.ho_va_ten or user.ten_dang_nhap
+            NotificationPushService.broadcast_to_role(
+                target_role=VaiTroNguoiDung.VAN_THU,
+                title=f"Yêu cầu duyệt tài khoản mới: {display_name}",
+                content=(
+                    f"{role_label} {display_name} ({user.ten_dang_nhap}, {dept}) "
+                    f"vừa đăng ký tài khoản và đang chờ Văn thư phê duyệt."
+                ),
+                sender=user,
+                lien_ket=f"/pages/admin/duyet-tai-khoan.html?id={user.nguoi_dung_id}",
+                muc_do='Quan trọng',
+            )
+        except Exception:
+            pass
 
     @classmethod
     def change_password(

@@ -219,8 +219,113 @@ class ThongBaoRoutesAndApiTestCase(TestCase):
         self.assertEqual(resp.status_code, 200)
         html = resp.content.decode("utf-8")
         self.assertNotIn("../js/mock/du-lieu-thong-bao.js", html)
-        self.assertIn("notification-bell.js?v=20261201_02", html)
+        self.assertIn("notification-bell.js?v=20261201_03", html)
         self.assertIn("auth-guard.js?v=20261201_02", html)
+
+    def test_timestamps_are_formatted_in_asia_ho_chi_minh_localtime(self):
+        from datetime import datetime, timezone as dt_timezone
+
+        tb = ThongBao.objects.create(
+            tieu_de="Kiểm tra múi giờ",
+            noi_dung="Giờ Việt Nam +07:00",
+            nguoi_gui=self.user_vt,
+        )
+        # Đặt cứng mốc 04:15:30 UTC => phải hiển thị 11:15:30 theo Asia/Ho_Chi_Minh (+07:00)
+        fixed_utc = datetime(2026, 12, 1, 4, 15, 30, tzinfo=dt_timezone.utc)
+        ThongBao.objects.filter(pk=tb.pk).update(ngay_tao=fixed_utc)
+        tb.refresh_from_db()
+
+        self.assertEqual(tb.to_dict()["thoi_gian"], "2026-12-01 11:15:30")
+        notifs = NotificationReadService.get_user_notifications(self.user_vt)
+        matched = next(n for n in notifs if n["id"] == tb.thong_bao_id)
+        self.assertEqual(matched["thoi_gian"], "2026-12-01 11:15:30")
+
+    def test_notification_visibility_respects_user_and_role_permissions(self):
+        lanh_dao = NguoiDung.objects.create(
+            ten_dang_nhap="lanhdao_rbac",
+            ho_va_ten="Lê Thị Bích Thuận",
+            email="ld_rbac@danang.gov.vn",
+            vai_tro=VaiTroNguoiDung.LANH_DAO,
+            trang_thai="HOAT_DONG",
+        )
+        lanh_dao.set_password("Pass@123")
+        lanh_dao.save()
+
+        cv_other = NguoiDung.objects.create(
+            ten_dang_nhap="chuyenvien_other",
+            ho_va_ten="Phạm Thị Thùy Dung",
+            email="dung_rbac@danang.edu.vn",
+            vai_tro=VaiTroNguoiDung.CHUYEN_VIEN,
+            trang_thai="HOAT_DONG",
+        )
+        cv_other.set_password("Pass@123")
+        cv_other.save()
+
+        # 1. Cá nhân cho cv_other -> user_cv không thấy
+        private_other = ThongBao.objects.create(
+            tieu_de="Nhiệm vụ riêng của Dung",
+            noi_dung="Xử lý hồ sơ riêng",
+            loai="Nhiệm vụ",
+            nguoi_gui=self.user_vt,
+            nguoi_nhan=cv_other,
+            lien_ket="/pages/cong-viec/xu-ly.html?id=99",
+        )
+        # 2. Broadcast trỏ trang của Lãnh đạo -> chỉ LANH_DAO thấy
+        leader_only = ThongBao.objects.create(
+            tieu_de="Trình Lãnh đạo ký dự thảo",
+            noi_dung="Dự thảo đang chờ ký",
+            loai="Văn bản đi",
+            nguoi_gui=self.user_vt,
+            nguoi_nhan=None,
+            lien_ket="/pages/van-ban-di/phe-duyet.html?id=5",
+        )
+        # 3. Broadcast trỏ trang của Văn thư -> chỉ VAN_THU thấy
+        clerk_only = ThongBao.objects.create(
+            tieu_de="Dự thảo mới chờ kiểm tra",
+            noi_dung="Chờ kiểm tra thể thức",
+            loai="Văn bản đi",
+            nguoi_gui=cv_other,
+            nguoi_nhan=None,
+            lien_ket="/pages/van-ban-di/kiem-tra.html?id=5",
+        )
+        # 4. Broadcast giao nhiệm vụ chung -> VAN_THU và LANH_DAO thấy, không spam Chuyên viên khác
+        task_broadcast = ThongBao.objects.create(
+            tieu_de="Giao nhiệm vụ: Kiểm tra cuối năm",
+            noi_dung="Theo dõi tiến độ",
+            loai="Nhiệm vụ",
+            nguoi_gui=self.user_vt,
+            nguoi_nhan=None,
+            lien_ket="/pages/cong-viec/danh-sach.html",
+        )
+        # 5. Thông báo chung toàn cơ quan -> mọi vai trò đều thấy
+        public_notice = ThongBao.objects.create(
+            tieu_de="Thông báo nghỉ lễ Quốc khánh",
+            noi_dung="Lịch nghỉ chung toàn Sở",
+            loai="Hệ thống",
+            nguoi_gui=self.user_vt,
+            nguoi_nhan=None,
+            lien_ket=None,
+        )
+
+        cv_ids = {n["id"] for n in NotificationReadService.get_user_notifications(self.user_cv)}
+        self.assertEqual(cv_ids, {public_notice.thong_bao_id})
+        self.assertEqual(NotificationReadService.get_unread_count(self.user_cv), 1)
+
+        ld_ids = {n["id"] for n in NotificationReadService.get_user_notifications(lanh_dao)}
+        self.assertEqual(ld_ids, {leader_only.thong_bao_id, task_broadcast.thong_bao_id, public_notice.thong_bao_id})
+
+        vt_ids = {n["id"] for n in NotificationReadService.get_user_notifications(self.user_vt)}
+        self.assertEqual(vt_ids, {clerk_only.thong_bao_id, task_broadcast.thong_bao_id, public_notice.thong_bao_id})
+
+        # Kiểm tra API GET chi tiết trả về 403 nếu user không được phép xem thông báo
+        session = self.client.session
+        session["user_id"] = self.user_cv.pk
+        session.save()
+        self.assertEqual(self.client.get(f"/api/thong-bao/{private_other.thong_bao_id}").status_code, 403)
+        self.assertEqual(self.client.get(f"/api/thong-bao/{leader_only.thong_bao_id}").status_code, 403)
+        self.assertEqual(self.client.get(f"/api/thong-bao/{public_notice.thong_bao_id}").status_code, 200)
+
+
 
 
 

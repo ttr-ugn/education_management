@@ -7,6 +7,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const chatForm = document.getElementById('chatForm');
       const chatInput = document.getElementById('chatInput');
       const btnSend = document.getElementById('btnSend');
+      const btnClearHistory = document.getElementById('btnClearHistory');
 
       // Các phần tử modal xem trước
       const previewModal = document.getElementById('previewModal');
@@ -78,7 +79,8 @@ document.addEventListener('DOMContentLoaded', async () => {
           const badgeClass = getBadgeClass(t.loai_van_ban);
           const loaiTep = t.loai_tep || 'mau';
           const isMau = (loaiTep === 'mau' || loaiTep === 'mau_van_ban');
-          const downloadUrl = `/api/chatbot/mau-van-ban/${t.mau_id}/tai-ve`;
+          const downloadUrl = t.download_url || (isMau ? `/api/chatbot/mau-van-ban/${t.mau_id}/tai-ve` : '');
+          const dlLabel = isMau ? 'Tải Word (.doc)' : 'Tải tệp về';
 
           html += `
             <div class="template-card" style="cursor: pointer;" onclick="if (!event.target.closest('a, button')) window.showPreviewModal(${Number(t.mau_id)}, '${escapeHtml(loaiTep)}')" title="Nhấn vào thẻ để xem trước file">
@@ -95,9 +97,9 @@ document.addEventListener('DOMContentLoaded', async () => {
                 <button type="button" class="btn-preview" onclick="event.stopPropagation(); window.showPreviewModal(${Number(t.mau_id)}, '${escapeHtml(loaiTep)}')">
                   <span>Xem trước (Preview)</span>
                 </button>
-                ${isMau ? `
-                <a href="${downloadUrl}" class="btn-download-doc" download title="Tải file Word mẫu" onclick="event.stopPropagation();">
-                  <span>Tải Word (.doc)</span>
+                ${downloadUrl ? `
+                <a href="${escapeHtml(downloadUrl)}" class="btn-download-doc" download title="${dlLabel}" onclick="event.stopPropagation();">
+                  <span>${dlLabel}</span>
                 </a>` : ''}
               </div>
             </div>
@@ -108,18 +110,51 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
 
       // Thêm tin nhắn vào khung chat
-      function appendMessage(sender, text, isUser = false, templates = []) {
+      function appendMessage(sender, text, isUser = false, templates = [], timestamp = '') {
         const bubble = document.createElement('div');
         bubble.className = `chat-bubble ${isUser ? 'bubble-user' : 'bubble-bot'}`;
+        bubble.dataset.historyItem = '1';
 
         let content = isUser ? escapeHtml(text) : `<b>${escapeHtml(sender)}:</b><br>${formatBotText(text)}`;
         if (templates && templates.length > 0) {
           content += renderTemplateCards(templates);
         }
+        if (timestamp) {
+          content += `<div class="chat-bubble-time">${escapeHtml(timestamp)}</div>`;
+        }
 
         bubble.innerHTML = content;
         chatMessages.appendChild(bubble);
         chatMessages.scrollTop = chatMessages.scrollHeight;
+      }
+
+      function renderHistoryDivider(count) {
+        const existing = document.getElementById('chatHistoryDivider');
+        if (existing) existing.remove();
+        const div = document.createElement('div');
+        div.id = 'chatHistoryDivider';
+        div.className = 'chat-history-divider';
+        div.textContent = `Lịch sử hội thoại đã lưu (${count} lượt hỏi đáp)`;
+        chatMessages.appendChild(div);
+      }
+
+      async function loadChatHistory() {
+        try {
+          const res = await window.api.get('/api/chatbot/lich-su');
+          const history = (res && res.thanh_cong && Array.isArray(res.du_lieu)) ? res.du_lieu : [];
+          if (history.length > 0) {
+            renderHistoryDivider(history.length);
+            history.forEach(item => {
+              appendMessage('Bạn', item.cau_hoi || '', true, [], item.thoi_gian || '');
+              appendMessage('Trợ lý ảo', item.cau_tra_loi || '', false, item.mau_de_xuat || [], item.thoi_gian || '');
+            });
+            if (btnClearHistory) btnClearHistory.style.display = 'inline-flex';
+          } else if (btnClearHistory) {
+            btnClearHistory.style.display = 'none';
+          }
+        } catch (err) {
+          console.warn('Không tải được lịch sử chatbot:', err);
+        }
       }
 
       // Cập nhật thanh câu hỏi gợi ý nhanh tiếp theo
@@ -168,7 +203,9 @@ document.addEventListener('DOMContentLoaded', async () => {
             const data = res.du_lieu || res;
             const answer = data.cau_tra_loi || data.tra_loi || res.cau_tra_loi || res.tra_loi || '';
             const templates = data.mau_de_xuat || res.mau_de_xuat || [];
-            appendMessage('Trợ lý ảo', answer, false, templates);
+            const msgTime = data.thoi_gian || res.thoi_gian || '';
+            appendMessage('Trợ lý ảo', answer, false, templates, msgTime);
+            if (btnClearHistory) btnClearHistory.style.display = 'inline-flex';
             const chips = data.goi_y_tiep_theo || res.goi_y_tiep_theo;
             if (chips && chips.length > 0) {
               updateQuickChips(chips);
@@ -438,5 +475,22 @@ document.addEventListener('DOMContentLoaded', async () => {
         });
       }
 
+      if (btnClearHistory) {
+        btnClearHistory.addEventListener('click', async () => {
+          if (!confirm('Đồng chí có chắc chắn muốn xóa toàn bộ lịch sử hội thoại & tìm kiếm Chatbot?')) {
+            return;
+          }
+          try {
+            await window.api.delete('/api/chatbot/lich-su');
+            chatMessages.querySelectorAll('[data-history-item="1"], #chatHistoryDivider').forEach(el => el.remove());
+            btnClearHistory.style.display = 'none';
+            if (window.Toast) window.Toast.success('Đã xóa lịch sử hội thoại Chatbot!');
+          } catch (err) {
+            if (window.Toast) window.Toast.error(err.message || 'Không thể xóa lịch sử.');
+          }
+        });
+      }
+
       attachChipEvents();
+      await loadChatHistory();
     });

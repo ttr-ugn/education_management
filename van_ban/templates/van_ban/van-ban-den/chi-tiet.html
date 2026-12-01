@@ -131,7 +131,7 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="../../js/mock/du-lieu-van-ban.js"></script>
+<script src="../../js/mock/du-lieu-van-ban.js?v=20261201_01"></script>
 
 <script>
     document.addEventListener('DOMContentLoaded', async () => {
@@ -163,17 +163,25 @@
 
         const attachContainer = document.getElementById('attachmentsList');
         if (doc.tep_dinh_kem && doc.tep_dinh_kem.length) {
-          attachContainer.innerHTML = doc.tep_dinh_kem.map(f => `
-            <div style="display: flex; align-items: center; justify-content: space-between; padding: 10px; background-color: #f1f5f9; border-radius: 6px;">
+          attachContainer.innerHTML = doc.tep_dinh_kem.map(f => {
+            const downloadHref = f.download_url || `/api/van-ban-den/${doc.id || docId}/download`;
+            const viewBtn = f.media_url
+              ? `<a href="${f.media_url}" target="_blank" rel="noopener" class="btn btn-primary btn-sm">Xem trước</a>`
+              : '';
+            return `
+            <div style="display: flex; align-items: center; justify-content: space-between; padding: 10px; background-color: #f1f5f9; border-radius: 6px; gap: 8px; flex-wrap: wrap;">
               <div>
-                <b style="font-size: 13px;"> ${f.ten_tep}</b>
-                <div style="font-size: 11px; color: #64748b;">${f.dung_luong}</div>
+                <b style="font-size: 13px;">${f.ten_tep}</b>
+                <div style="font-size: 11px; color: #64748b;">${f.dung_luong || 'Tệp đính kèm'}</div>
               </div>
-              <button class="btn btn-outline-primary btn-sm" onclick="Toast.info('Tải xuống tệp mô phỏng (Mock File).');">
-                Tải về
-              </button>
-            </div>
-          `).join('');
+              <div class="d-flex gap-2">
+                ${viewBtn}
+                <a href="${downloadHref}" target="_blank" class="btn btn-outline-primary btn-sm" download="${f.ten_tep}">
+                  Tải về
+                </a>
+              </div>
+            </div>`;
+          }).join('');
         } else {
           attachContainer.innerHTML = '<span class="text-muted">Không có tệp đính kèm</span>';
         }

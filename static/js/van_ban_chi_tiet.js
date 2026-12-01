@@ -15,7 +15,7 @@ function openPreviewModal(docId, fileType, fileName, trichYeu, soKyHieu) {
 
       if (loading) loading.style.display = 'none';
       if (iframe) {
-        iframe.src = `/api/van-ban-di/${docId}/preview`;
+        iframe.src = `/api/van-ban-di/${docId}/preview?type=${encodeURIComponent(fileType || 'goc')}&_t=${Date.now()}`;
       }
 
       if (modal) modal.style.display = 'flex';
@@ -237,20 +237,40 @@ function openPreviewModal(docId, fileType, fileName, trichYeu, soKyHieu) {
           `;
 
           document.getElementById('btnPublishDoc').onclick = async () => {
-            const defaultSo = `1225/SGDĐT-${doc.loai_van_ban === 'Kế hoạch' ? 'KH' : 'VP'}`;
+            const type = doc.loai_van_ban || '';
+            const suffix = type === 'Kế hoạch' ? 'KH' : (type === 'Quyết định' ? 'QĐ' : 'VP');
+            let defaultSo = doc.so_ky_hieu || `1356/SGDĐT-${suffix}`;
+            if (!doc.so_ky_hieu) {
+              try {
+                const numRes = await window.api.get('/api/van-ban-di/next-number', { loai: type });
+                if (numRes && numRes.so_ky_hieu) defaultSo = numRes.so_ky_hieu;
+              } catch (_) {}
+            }
             const num = prompt('Nhập số ký hiệu chính thức vào sổ văn bản đi:', defaultSo);
             if (num && num.trim()) {
-              await window.api.post(`/api/van-ban-di/${doc.id}/ban-hanh`, {
-                so_luu_so: num.trim(),
+              const pubRes = await window.api.post(`/api/van-ban-di/${doc.id}/ban-hanh`, {
+                so_ky_hieu: num.trim(),
                 ngay_ban_hanh: new Date().toISOString().split('T')[0]
               });
-              window.Toast.success(`Đã ban hành văn bản chính thức với số: ${num}!`);
+              const hsNote = pubRes && pubRes.ho_so ? ` (đã lưu vào hồ sơ ${pubRes.ho_so.ma_ho_so})` : '';
+              window.Toast.success(`Đã ban hành văn bản chính thức số ${num.trim()}${hsNote}!`);
               if (window.NotificationBell && typeof window.NotificationBell.update === 'function') {
                 try { await window.NotificationBell.update(); } catch (_) {}
               }
               loadDetail();
             }
           };
+
+        } else if ((user.vai_tro === 'CHUYEN_VIEN' || (doc.nguoi_soan_id && doc.nguoi_soan_id === user.id)) && (doc.trang_thai === 'VAN_THU_TRA_LAI' || doc.trang_thai === 'LANH_DAO_TRA_LAI')) {
+          panel.style.display = 'block';
+          promptText.textContent = doc.trang_thai === 'VAN_THU_TRA_LAI'
+            ? 'Văn thư đã trả lại dự thảo yêu cầu chỉnh sửa. Chuyên viên cập nhật và gửi lại:'
+            : 'Lãnh đạo Sở đã trả lại dự thảo yêu cầu chỉnh sửa. Chuyên viên cập nhật và gửi lại:';
+          buttonsContainer.innerHTML = `
+            <a href="soan-thao.html?id=${doc.id}" class="btn btn-danger btn-sm">
+              Sửa & gửi lại văn bản
+            </a>
+          `;
 
         } else if (doc.trang_thai === 'DA_BAN_HANH') {
           panel.style.display = 'block';
