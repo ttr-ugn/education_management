@@ -591,4 +591,10 @@ document.addEventListener('DOMContentLoaded', async () => {
             // Khởi tạo ban đầu
       try { await loadStatistics(); } catch (e) { console.error('Init stat error:', e); }
       try { await loadData(); } catch (e) { console.error('Init data error:', e); }
+      try {
+        const deepLinkId = new URLSearchParams(window.location.search).get('id');
+        if (deepLinkId && typeof window.viewTaskDetail === 'function') {
+          window.viewTaskDetail(deepLinkId);
+        }
+      } catch (e) { console.error('Deep-link task error:', e); }
     });

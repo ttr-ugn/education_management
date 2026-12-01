@@ -345,5 +345,17 @@ let currentFilterStatus = 'CHO_VAN_THU_KIEM_TRA';
       searchInput.addEventListener('input', renderTable);
       reloadBtn.addEventListener('click', fetchDrafts);
 
-      fetchDrafts();
+      await fetchDrafts();
+      const deepLinkDocId = new URLSearchParams(window.location.search).get('id');
+      if (deepLinkDocId) {
+        const matched = allDrafts.find(d => String(d.id || d.van_ban_id) === String(deepLinkDocId));
+        if (matched) {
+          const matchingTab = Array.from(filterTabs).find(t => t.dataset.status === matched.trang_thai);
+          if (matchingTab) {
+            matchingTab.click();
+          }
+          const fileInfo = (matched.tep_dinh_kem && matched.tep_dinh_kem[0]) || { ten_tep: matched.file_goc_ten || 'DuThao.docx' };
+          openPreviewModal(matched.id || matched.van_ban_id, fileInfo.ten_tep, matched.trich_yeu, matched.so_ky_hieu);
+        }
+      }
     });

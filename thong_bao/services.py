@@ -123,14 +123,15 @@ class NotificationReadService:
     def get_user_notifications(
         cls,
         user: NguoiDung,
-        limit: int = 15
+        limit: Optional[int] = None
     ) -> List[Dict[str, Any]]:
         """
-        Lấy danh sách thông báo mới nhất kèm trạng thái đã đọc của người dùng.
+        Lấy danh sách thông báo mới nhất (hoặc toàn bộ nếu limit=None) kèm trạng thái đã đọc của người dùng.
         """
-        all_notifs = ThongBao.objects.filter(
+        qs = ThongBao.objects.filter(
             Q(nguoi_nhan=user) | Q(nguoi_nhan__isnull=True)
-        ).order_by('-ngay_tao')[:limit]
+        ).select_related('nguoi_gui').order_by('-ngay_tao', '-thong_bao_id')
+        all_notifs = list(qs[:limit]) if limit and limit > 0 else list(qs)
 
         read_ids = set(
             ThongBaoDaDoc.objects.filter(
@@ -144,7 +145,10 @@ class NotificationReadService:
             d = item.to_dict()
             d['da_doc'] = item.thong_bao_id in read_ids
             d['lien_ket'] = item.lien_ket or '#'
-            d['nguoi_gui_ten'] = item.nguoi_gui.ho_va_ten if item.nguoi_gui else 'Hệ thống Quản lý Giáo dục'
+            d['nguoi_nhan_id'] = item.nguoi_nhan_id
+            sender_name = item.nguoi_gui.ho_va_ten if item.nguoi_gui else 'Hệ thống Quản lý Giáo dục'
+            d['nguoi_gui_ten'] = sender_name
+            d['nguoi_gui'] = sender_name
             result.append(d)
         return result
 

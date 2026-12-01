@@ -53,7 +53,7 @@
             { label: 'Hồ sơ tài liệu', href: `${root}pages/ho-so/danh-sach.html`, icon: ICONS.folder, id: 'nav-ho-so' },
             { label: 'Giao nhiệm vụ mới', href: `${root}pages/cong-viec/giao-viec.html`, icon: ICONS.giaoViec, id: 'nav-giao-viec' },
             { label: 'Theo dõi tiến độ công việc', href: `${root}pages/cong-viec/danh-sach.html`, icon: ICONS.tienDo, id: 'nav-cong-viec' },
-            { label: 'Thông báo điều hành', href: `${root}pages/thong-bao.html`, icon: ICONS.notify, id: 'nav-thong-bao' },
+            { label: 'Tất cả thông báo', href: `${root}pages/thong-bao.html`, icon: ICONS.notify, id: 'nav-thong-bao' },
             { label: 'Báo cáo thống kê', href: `${root}pages/thong-ke.html`, icon: ICONS.chart, id: 'nav-thong-ke' },
             { label: 'Trợ lý ảo Chatbot', href: `${root}pages/chatbot.html`, icon: ICONS.bot, id: 'nav-chatbot' }
           ]
@@ -88,7 +88,7 @@
           items: [
             { label: 'Hồ sơ tài liệu', href: `${root}pages/ho-so/danh-sach.html`, icon: ICONS.folder, id: 'nav-ho-so' },
             { label: 'Báo cáo thống kê', href: `${root}pages/thong-ke.html`, icon: ICONS.chart, id: 'nav-thong-ke' },
-            { label: 'Thông báo điều hành', href: `${root}pages/thong-bao.html`, icon: ICONS.notify, id: 'nav-thong-bao' },
+            { label: 'Tất cả thông báo', href: `${root}pages/thong-bao.html`, icon: ICONS.notify, id: 'nav-thong-bao' },
             { label: 'Trợ lý ảo Chatbot', href: `${root}pages/chatbot.html`, icon: ICONS.bot, id: 'nav-chatbot' }
           ]
         }
@@ -116,7 +116,7 @@
             { label: 'Công việc được giao', href: `${root}pages/cong-viec/danh-sach.html`, icon: ICONS.tienDo, id: 'nav-cong-viec' },
             { label: 'Báo cáo xử lý tiến độ', href: `${root}pages/cong-viec/xu-ly.html`, icon: ICONS.tasks, id: 'nav-cong-viec-xuly' },
             { label: 'Hồ sơ công việc', href: `${root}pages/ho-so/danh-sach.html`, icon: ICONS.folder, id: 'nav-ho-so' },
-            { label: 'Thông báo điều hành', href: `${root}pages/thong-bao.html`, icon: ICONS.notify, id: 'nav-thong-bao' },
+            { label: 'Tất cả thông báo', href: `${root}pages/thong-bao.html`, icon: ICONS.notify, id: 'nav-thong-bao' },
             { label: 'Báo cáo cá nhân', href: `${root}pages/thong-ke.html`, icon: ICONS.chart, id: 'nav-thong-ke' },
             { label: 'Trợ lý ảo Chatbot', href: `${root}pages/chatbot.html`, icon: ICONS.bot, id: 'nav-chatbot' }
           ]
@@ -181,6 +181,8 @@
         }
       } else if (currentPath.includes('/pages/ho-so/')) {
         activeItemId = 'nav-ho-so';
+      } else if (currentPath.includes('thong-bao')) {
+        activeItemId = 'nav-thong-bao';
       } else if (currentPath.includes('/pages/cong-viec/')) {
         const isGiaoViec = currentPath.includes('giao-viec');
         const isXuLy = currentPath.includes('xu-ly');

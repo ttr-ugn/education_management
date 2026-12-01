@@ -152,6 +152,12 @@
         }
       });
 
+      const deepLinkTaskId = new URLSearchParams(window.location.search).get('id');
+      if (deepLinkTaskId && tasks.some(t => String(t.id) === String(deepLinkTaskId))) {
+        selectTask.value = String(deepLinkTaskId);
+        selectTask.dispatchEvent(new Event('change'));
+      }
+
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
         const id = selectTask.value;

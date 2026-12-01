@@ -78,3 +78,99 @@ class ThongBaoServiceTestCase(TestCase):
         # Cả user1 và user2 đều có 1 thông báo chưa đọc
         self.assertEqual(NotificationReadService.get_unread_count(self.user1), 1)
         self.assertEqual(NotificationReadService.get_unread_count(self.user2), 1)
+
+
+class ThongBaoRoutesAndApiTestCase(TestCase):
+    """Kiểm tra trang Tất cả thông báo và API danh sách/tạo mới."""
+
+    def setUp(self):
+        self.user_vt = NguoiDung.objects.create(
+            ten_dang_nhap="vanthu_tb_test",
+            ho_va_ten="Nguyễn Thị Thu Hằng",
+            email="hang.ntt@danang.gov.vn",
+            vai_tro=VaiTroNguoiDung.VAN_THU,
+        )
+        self.user_vt.set_password("Pass@123")
+        self.user_vt.save()
+
+        self.user_cv = NguoiDung.objects.create(
+            ten_dang_nhap="chuyenvien_tb_test",
+            ho_va_ten="Nguyễn Văn Nam",
+            email="nam.nv@danang.gov.vn",
+            vai_tro=VaiTroNguoiDung.CHUYEN_VIEN,
+        )
+        self.user_cv.set_password("Pass@123")
+        self.user_cv.save()
+
+    def test_all_notifications_routes_render_tat_ca_thong_bao(self):
+        for path in ("/pages/thong-bao.html", "/pages/thong-bao/tat-ca.html", "/thong-bao/tat-ca/"):
+            resp = self.client.get(path)
+            self.assertEqual(resp.status_code, 200, msg=f"Route {path} failed")
+            html = resp.content.decode("utf-8")
+            self.assertIn("Tất cả thông báo", html)
+            self.assertNotIn("Thông báo điều hành", html)
+            self.assertIn('id="notifDetailModal"', html)
+
+    def test_api_list_returns_all_notifications_without_cap_and_supports_limit(self):
+        for idx in range(22):
+            NotificationPushService.broadcast_to_all(
+                title=f"Thông báo hệ thống #{idx + 1}",
+                content=f"Nội dung thông báo #{idx + 1}",
+                sender=self.user_vt,
+            )
+
+        session = self.client.session
+        session["user_id"] = self.user_cv.pk
+        session.save()
+
+        resp_all = self.client.get("/api/thong-bao")
+        self.assertEqual(resp_all.status_code, 200)
+        payload_all = resp_all.json()
+        self.assertTrue(payload_all["thanh_cong"])
+        self.assertEqual(payload_all["tong_so"], 22)
+        self.assertEqual(len(payload_all["du_lieu"]), 22)
+
+        resp_limited = self.client.get("/api/thong-bao?limit=5")
+        self.assertEqual(resp_limited.status_code, 200)
+        payload_limited = resp_limited.json()
+        self.assertEqual(len(payload_limited["du_lieu"]), 5)
+
+    def test_api_post_respects_recipient_and_lien_ket(self):
+        import json
+
+        session = self.client.session
+        session["user_id"] = self.user_vt.pk
+        session.save()
+
+        resp_broadcast = self.client.post(
+            "/api/thong-bao",
+            data=json.dumps({
+                "tieu_de": "Thông báo họp toàn cơ quan",
+                "noi_dung": "Họp trực tuyến lúc 14h",
+                "loai": "Cuộc họp",
+                "nguoi_nhan_id": None,
+                "lien_ket": None,
+            }),
+            content_type="application/json",
+        )
+        self.assertEqual(resp_broadcast.status_code, 200)
+        b_data = resp_broadcast.json()["du_lieu"]
+        self.assertIsNone(b_data["nguoi_nhan_id"])
+        self.assertEqual(b_data["lien_ket"], "")
+
+        resp_personal = self.client.post(
+            "/api/thong-bao",
+            data=json.dumps({
+                "tieu_de": "Nhắc xử lý công việc",
+                "noi_dung": "Cập nhật tiến độ nhiệm vụ #7",
+                "loai": "Nhắc nhở",
+                "nguoi_nhan_id": self.user_cv.pk,
+                "lien_ket": "/pages/cong-viec/xu-ly.html?id=7",
+            }),
+            content_type="application/json",
+        )
+        self.assertEqual(resp_personal.status_code, 200)
+        p_data = resp_personal.json()["du_lieu"]
+        self.assertEqual(p_data["nguoi_nhan_id"], self.user_cv.pk)
+        self.assertEqual(p_data["lien_ket"], "/pages/cong-viec/xu-ly.html?id=7")
+

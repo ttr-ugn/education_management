@@ -975,7 +975,7 @@ def seed():
             'loai': 'Cuộc họp',
             'muc_do': 'Quan trọng',
             'nguoi_gui': u_vanthu,
-            'lien_ket': '/pages/thong-bao.html'
+            'lien_ket': None
         },
         {
             'tieu_de': 'Thông báo kế hoạch nghỉ Tết Dương lịch 2027 và phân công trực cơ quan',
@@ -983,7 +983,7 @@ def seed():
             'loai': 'Chỉ đạo',
             'muc_do': 'Bình thường',
             'nguoi_gui': u_vanthu,
-            'lien_ket': '/pages/thong-bao.html'
+            'lien_ket': None
         },
         {
             'tieu_de': 'Cảnh báo nguy cơ an toàn an ninh mạng qua email công vụ giả mạo',
@@ -991,7 +991,7 @@ def seed():
             'loai': 'Khẩn',
             'muc_do': 'Khẩn',
             'nguoi_gui': u_vanthu,
-            'lien_ket': '/pages/thong-bao.html'
+            'lien_ket': None
         },
         {
             'tieu_de': 'Thông báo phát động ủng hộ phong trào "Tết vì người nghèo và nạn nhân da cam" năm 2027',
@@ -999,7 +999,7 @@ def seed():
             'loai': 'Phong trào',
             'muc_do': 'Bình thường',
             'nguoi_gui': u_dung,
-            'lien_ket': '/pages/thong-bao.html'
+            'lien_ket': None
         },
         {
             'tieu_de': 'Lịch kiểm tra tiến độ giải ngân vốn đầu tư công các dự án trường học Quý IV/2026',
@@ -1007,7 +1007,7 @@ def seed():
             'loai': 'Cuộc họp',
             'muc_do': 'Quan trọng',
             'nguoi_gui': u_thao,
-            'lien_ket': '/pages/thong-bao.html'
+            'lien_ket': None
         },
         {
             'tieu_de': 'Thông báo cử cán bộ tham gia bồi dưỡng nghiệp vụ quản lý nhà nước ngạch Chuyên viên chính năm 2026',
@@ -1015,7 +1015,7 @@ def seed():
             'loai': 'Chỉ đạo',
             'muc_do': 'Bình thường',
             'nguoi_gui': u_dung,
-            'lien_ket': '/pages/thong-bao.html'
+            'lien_ket': None
         },
         {
             'tieu_de': 'Nhắc nhở nộp báo cáo tổng kết thi đua học kỳ I năm học 2026-2027 trước ngày 15/12/2026',
@@ -1023,7 +1023,7 @@ def seed():
             'loai': 'Nhắc nhở',
             'muc_do': 'Quan trọng',
             'nguoi_gui': u_nam,
-            'lien_ket': '/pages/thong-bao.html'
+            'lien_ket': '/pages/thong-ke.html'
         },
         {
             'tieu_de': 'Thông báo triển khai chữ ký số cá nhân SmartCA cho 100% cán bộ, chuyên viên cơ quan Sở',
@@ -1031,7 +1031,7 @@ def seed():
             'loai': 'Chỉ đạo',
             'muc_do': 'Quan trọng',
             'nguoi_gui': u_vanthu,
-            'lien_ket': '/pages/thong-bao.html'
+            'lien_ket': '/pages/van-ban-di/chung-thuc-chu-ky-so.html'
         },
         {
             'tieu_de': 'Kế hoạch khám sức khỏe định kỳ năm 2026 cho cán bộ, công chức, viên chức cơ quan',
@@ -1039,7 +1039,7 @@ def seed():
             'loai': 'Phúc lợi',
             'muc_do': 'Bình thường',
             'nguoi_gui': u_vanthu,
-            'lien_ket': '/pages/thong-bao.html'
+            'lien_ket': None
         },
         {
             'tieu_de': 'Thông báo khẩn về việc chủ động ứng phó với mưa lớn, nguy cơ ngập lụt trên địa bàn',
@@ -1047,7 +1047,7 @@ def seed():
             'loai': 'Khẩn',
             'muc_do': 'Khẩn',
             'nguoi_gui': u_vanthu,
-            'lien_ket': '/pages/thong-bao.html'
+            'lien_ket': None
         },
         {
             'tieu_de': 'Lịch tiếp công dân định kỳ tháng 11/2026 của Giám đốc Sở Giáo dục và Đào tạo',
@@ -1055,7 +1055,7 @@ def seed():
             'loai': 'Lịch công tác',
             'muc_do': 'Quan trọng',
             'nguoi_gui': u_vanthu,
-            'lien_ket': '/pages/thong-bao.html'
+            'lien_ket': None
         },
         {
             'tieu_de': 'Triệu tập đại biểu tham dự Hội thảo khoa học quốc tế về "Đổi mới phương pháp dạy học trong kỷ nguyên AI"',
@@ -1063,7 +1063,7 @@ def seed():
             'loai': 'Hội thảo',
             'muc_do': 'Bình thường',
             'nguoi_gui': u_nam,
-            'lien_ket': '/pages/thong-bao.html'
+            'lien_ket': None
         }
     ]
 

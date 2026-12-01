@@ -101,7 +101,7 @@
         </div>
       </div>
       <div class="notif-dropdown-footer">
-        <a href="${thongBaoUrl}">Xem tất cả & Quản lý thông báo điều hành &rarr;</a>
+        <a href="${thongBaoUrl}">Xem trang Tất cả thông báo &rarr;</a>
       </div>
     `;
     wrapper.appendChild(dropdown);
@@ -197,38 +197,6 @@
         return;
       }
 
-      function resolveNotificationLink(item) {
-        if (item.lien_ket && item.lien_ket !== '#' && !item.lien_ket.endsWith('thong-bao.html')) {
-          return item.lien_ket;
-        }
-        const text = ((item.tieu_de || '') + ' ' + (item.noi_dung || '')).toLowerCase();
-        if (text.includes('trình lãnh đạo') || text.includes('chờ ký duyệt') || text.includes('ký duyệt')) {
-          return '/pages/van-ban-di/phe-duyet.html';
-        }
-        if (text.includes('chữ ký số') || text.includes('smartca') || text.includes('chứng thực')) {
-          return '/pages/van-ban-di/chung-thuc-chu-ky-so.html';
-        }
-        if (text.includes('nhiệm vụ') || text.includes('giao việc') || text.includes('tiến độ')) {
-          return '/pages/cong-viec/danh-sach.html';
-        }
-        if (text.includes('văn bản đến')) {
-          return '/pages/van-ban-den/danh-sach.html';
-        }
-        if (text.includes('cấp số') || text.includes('ban hành')) {
-          return '/pages/van-ban-di/ban-hanh.html';
-        }
-        if (text.includes('dự thảo') || text.includes('văn bản đi')) {
-          return '/pages/van-ban-di/danh-sach.html';
-        }
-        if (text.includes('hồ sơ')) {
-          return '/pages/ho-so/danh-sach.html';
-        }
-        if (text.includes('thống kê') || text.includes('báo cáo')) {
-          return '/pages/thong-ke.html';
-        }
-        return '/pages/dashboard.html';
-      }
-
       listEl.innerHTML = displayItems.slice(0, 8).map(item => {
         let badgeHtml = '';
         if (item.da_den_han) {
@@ -282,13 +250,17 @@
           await updateBellStats();
 
           if (targetLink && targetLink !== '#' && !targetLink.startsWith('javascript:')) {
+            dropdown.classList.remove('show');
             window.location.href = targetLink;
-          } else if (window.location.pathname.includes('thong-bao.html')) {
-            if (typeof window.loadNotificationsData === 'function') {
+          } else if (window.location.pathname.includes('thong-bao')) {
+            dropdown.classList.remove('show');
+            if (typeof window.openNotificationDetailById === 'function') {
+              window.openNotificationDetailById(id);
+            } else if (typeof window.loadNotificationsData === 'function') {
               window.loadNotificationsData();
             }
           } else {
-            window.location.href = thongBaoUrl;
+            window.location.href = id ? `${thongBaoUrl}?id=${id}` : thongBaoUrl;
           }
         });
       });
@@ -368,6 +340,117 @@
   } else {
     initNotificationBell();
   }
+
+  function resolveNotificationLink(item, explicitRole) {
+    if (!item) return '/pages/thong-bao.html';
+    const currentUser = (window.AuthGuard && typeof window.AuthGuard.getUser === 'function')
+      ? window.AuthGuard.getUser()
+      : null;
+    const role = explicitRole || (currentUser && currentUser.vai_tro) || '';
+    const itemId = item.id || item.thong_bao_id || '';
+    const text = ((item.tieu_de || '') + ' ' + (item.noi_dung || '')).toLowerCase();
+    const loai = (item.loai || '').toLowerCase();
+    const detailFallback = itemId ? `/pages/thong-bao.html?id=${itemId}` : '/pages/thong-bao.html';
+
+    let raw = (item.lien_ket || '').trim();
+    const isGenericLink = !raw ||
+      raw === '#' ||
+      raw === '/' ||
+      raw.endsWith('index.html') ||
+      raw.endsWith('dashboard.html') ||
+      raw === '/pages/thong-bao.html' ||
+      raw === 'thong-bao.html' ||
+      raw.endsWith('/thong-bao/') ||
+      raw.endsWith('/thong-bao/tat-ca.html');
+
+    if (isGenericLink) {
+      raw = '';
+    }
+
+    if (raw) {
+      const idMatch = raw.match(/[?&]id=(\d+)/);
+      const targetId = idMatch ? idMatch[1] : null;
+
+      if (raw.includes('/van-ban-di/phe-duyet.html')) {
+        if (role && role !== 'LANH_DAO') {
+          return targetId ? `/pages/van-ban-di/chi-tiet.html?id=${targetId}` : '/pages/van-ban-di/danh-sach.html';
+        }
+        return raw;
+      }
+      if (raw.includes('/van-ban-di/kiem-tra.html')) {
+        if (role && role !== 'VAN_THU') {
+          return targetId ? `/pages/van-ban-di/chi-tiet.html?id=${targetId}` : '/pages/van-ban-di/danh-sach.html';
+        }
+        return raw;
+      }
+      if (raw.includes('/van-ban-di/ban-hanh.html')) {
+        if (text.includes('nghỉ tết') || text.includes('lịch trực')) {
+          return detailFallback;
+        }
+        if (role && role !== 'VAN_THU') {
+          return targetId ? `/pages/van-ban-di/chi-tiet.html?id=${targetId}` : '/pages/van-ban-di/danh-sach.html';
+        }
+        return raw;
+      }
+      if (raw.includes('/cong-viec/xu-ly.html')) {
+        if (role && role !== 'CHUYEN_VIEN') {
+          return targetId ? `/pages/cong-viec/danh-sach.html?id=${targetId}` : '/pages/cong-viec/danh-sach.html';
+        }
+        return raw;
+      }
+      if (raw.includes('/cong-viec/giao-viec.html') || raw.includes('/cong-viec/phe-duyet-ket-qua.html')) {
+        if (role && role !== 'VAN_THU') {
+          return targetId ? `/pages/cong-viec/danh-sach.html?id=${targetId}` : '/pages/cong-viec/danh-sach.html';
+        }
+        return raw;
+      }
+      if (raw.includes('/admin/')) {
+        if (role && role !== 'VAN_THU') {
+          return detailFallback;
+        }
+        return raw;
+      }
+      return raw;
+    }
+
+    if (text.includes('duyệt tài khoản') || text.includes('đăng ký tài khoản')) {
+      return role === 'VAN_THU' ? '/pages/admin/duyet-tai-khoan.html' : detailFallback;
+    }
+    if (text.includes('trình lãnh đạo') || text.includes('chờ ký duyệt') || text.includes('trình ký')) {
+      return role === 'LANH_DAO' ? '/pages/van-ban-di/phe-duyet.html' : '/pages/van-ban-di/danh-sach.html';
+    }
+    if (text.includes('chữ ký số') || text.includes('smartca') || text.includes('chứng thực')) {
+      return '/pages/van-ban-di/chung-thuc-chu-ky-so.html';
+    }
+    if (text.includes('chờ kiểm tra') || text.includes('kiểm tra thể thức')) {
+      return role === 'VAN_THU' ? '/pages/van-ban-di/kiem-tra.html' : '/pages/van-ban-di/danh-sach.html';
+    }
+    if (text.includes('cấp số') || text.includes('chờ ban hành') || text.includes('ban hành văn bản')) {
+      return role === 'VAN_THU' ? '/pages/van-ban-di/ban-hanh.html' : '/pages/van-ban-di/danh-sach.html';
+    }
+    if (loai.includes('văn bản đến') || text.includes('văn bản đến')) {
+      return '/pages/van-ban-den/danh-sach.html';
+    }
+    if (loai.includes('văn bản') || text.includes('dự thảo') || text.includes('văn bản đi')) {
+      return '/pages/van-ban-di/danh-sach.html';
+    }
+    if (loai.includes('nhiệm vụ') || loai.includes('công việc') || text.includes('nhiệm vụ') || text.includes('giao việc') || text.includes('tiến độ công việc')) {
+      return role === 'CHUYEN_VIEN' ? '/pages/cong-viec/xu-ly.html' : '/pages/cong-viec/danh-sach.html';
+    }
+    if (loai.includes('hồ sơ') || text.includes('hồ sơ lưu trữ') || text.includes('hồ sơ tài liệu')) {
+      return '/pages/ho-so/danh-sach.html';
+    }
+    if (text.includes('báo cáo tổng kết') || text.includes('nộp báo cáo') || text.includes('thống kê')) {
+      return '/pages/thong-ke.html';
+    }
+    if (text.includes('chatbot') || text.includes('trợ lý ảo')) {
+      return '/pages/chatbot.html';
+    }
+
+    return detailFallback;
+  }
+
+  window.resolveNotificationLink = resolveNotificationLink;
 
   window.NotificationBell = {
     init: initNotificationBell,

@@ -20,7 +20,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       // Tùy biến giao diện theo vai trò người dùng
       if (user.vai_tro === 'VAN_THU') {
         btnOpenCreateModal.innerHTML = 'Phát hành thông báo (Văn thư)';
-        modalTitleText.textContent = 'PHÁT HÀNH THÔNG BÁO ĐIỀU HÀNH NỘI BỘ (VĂN THƯ)';
+        modalTitleText.textContent = 'PHÁT HÀNH THÔNG BÁO NỘI BỘ (VĂN THƯ)';
         btnSubmitNotification.textContent = 'Phát hành thông báo';
       } else {
         btnOpenCreateModal.innerHTML = 'Tạo lời nhắc cá nhân (Hẹn giờ)';
@@ -50,47 +50,134 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       window.loadNotificationsData = loadData;
 
-      function resolveNotificationLink(item) {
-        if (item.lien_ket && item.lien_ket !== '#' && !item.lien_ket.endsWith('thong-bao.html')) {
+      function getTargetNotificationUrl(item) {
+        if (typeof window.resolveNotificationLink === 'function') {
+          return window.resolveNotificationLink(item, user && user.vai_tro);
+        }
+        if (item.lien_ket && item.lien_ket !== '#' && !item.lien_ket.includes('/pages/dashboard.html') && !item.lien_ket.endsWith('thong-bao.html')) {
           return item.lien_ket;
         }
-        const text = ((item.tieu_de || '') + ' ' + (item.noi_dung || '')).toLowerCase();
-        if (text.includes('trình lãnh đạo') || text.includes('chờ ký duyệt') || text.includes('ký duyệt')) {
-          return '/pages/van-ban-di/phe-duyet.html';
-        }
-        if (text.includes('chữ ký số') || text.includes('smartca') || text.includes('chứng thực')) {
-          return '/pages/van-ban-di/chung-thuc-chu-ky-so.html';
-        }
-        if (text.includes('nhiệm vụ') || text.includes('giao việc') || text.includes('tiến độ')) {
-          return '/pages/cong-viec/danh-sach.html';
-        }
-        if (text.includes('văn bản đến')) {
-          return '/pages/van-ban-den/danh-sach.html';
-        }
-        if (text.includes('cấp số') || text.includes('ban hành')) {
-          return '/pages/van-ban-di/ban-hanh.html';
-        }
-        if (text.includes('dự thảo') || text.includes('văn bản đi')) {
-          return '/pages/van-ban-di/danh-sach.html';
-        }
-        if (text.includes('hồ sơ')) {
-          return '/pages/ho-so/danh-sach.html';
-        }
-        if (text.includes('thống kê') || text.includes('báo cáo')) {
-          return '/pages/thong-ke.html';
-        }
-        return '/pages/dashboard.html';
+        return `/pages/thong-bao.html?id=${item.id}`;
       }
 
-      function renderList() {
-        let filtered = [...allNotifications];
-        if (currentFilter === 'unread') {
-          filtered = filtered.filter(item => !item.da_doc);
-        } else if (currentFilter === 'due') {
-          filtered = filtered.filter(item => item.da_den_han || (item.loai === 'Nhắc nhở' && item.ngay_hen_gio));
-        } else if (currentFilter !== 'all') {
-          filtered = filtered.filter(item => item.loai === currentFilter);
+      function matchesCategoryFilter(item, filter) {
+        if (filter === 'all') return true;
+        if (filter === 'unread') return !item.da_doc;
+        if (filter === 'due') return Boolean(item.da_den_han || (item.loai === 'Nhắc nhở' && item.ngay_hen_gio));
+
+        const loai = String(item.loai || '').trim();
+        if (filter === 'Văn bản') return loai.includes('Văn bản');
+        if (filter === 'Nhiệm vụ') return loai === 'Nhiệm vụ' || loai.includes('Công việc');
+        if (filter === 'Cuộc họp') return loai === 'Cuộc họp' || loai.includes('Lịch') || loai.includes('Hội thảo');
+        if (filter === 'Cảnh báo / Khẩn') return loai.includes('Cảnh báo') || loai.includes('Khẩn') || item.muc_do === 'Khẩn cấp';
+        return loai === filter;
+      }
+
+      const detailModal = document.getElementById('notifDetailModal');
+      const btnCloseDetailModal = document.getElementById('btnCloseDetailModal');
+      const btnFooterCloseDetailModal = document.getElementById('btnFooterCloseDetailModal');
+
+      function closeDetailModal() {
+        if (detailModal) detailModal.classList.add('d-none');
+      }
+
+      if (btnCloseDetailModal) btnCloseDetailModal.addEventListener('click', closeDetailModal);
+      if (btnFooterCloseDetailModal) btnFooterCloseDetailModal.addEventListener('click', closeDetailModal);
+      if (detailModal) {
+        detailModal.addEventListener('click', (e) => {
+          if (e.target === detailModal) closeDetailModal();
+        });
+      }
+
+      async function markNotificationReadSilent(id) {
+        try {
+          if (window.thongBaoService && typeof window.thongBaoService.markAsRead === 'function') {
+            await window.thongBaoService.markAsRead(id);
+          } else if (window.api && typeof window.api.post === 'function') {
+            await window.api.post(`/api/thong-bao/${id}/da-doc`);
+          }
+          const matched = allNotifications.find(n => String(n.id) === String(id));
+          if (matched) matched.da_doc = true;
+          if (window.NotificationBell && typeof window.NotificationBell.init === 'function') {
+            window.NotificationBell.init();
+          }
+        } catch (_) {}
+      }
+
+      async function openNotificationDetailById(id) {
+        if (!id) return;
+        let item = allNotifications.find(n => String(n.id) === String(id));
+        if (!item && window.api && typeof window.api.get === 'function') {
+          try {
+            item = await window.api.get(`/api/thong-bao/${id}`);
+          } catch (_) {}
         }
+        if (!item) return;
+
+        if (!item.da_doc) {
+          await markNotificationReadSilent(id);
+          renderList();
+        }
+
+        const cardEl = document.getElementById(`notif-card-${item.id}`);
+        if (cardEl) {
+          cardEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          cardEl.style.boxShadow = '0 0 0 2px #003366, 0 8px 20px rgba(0, 51, 102, 0.14)';
+        }
+
+        if (!detailModal) return;
+        const loaiBadge = document.getElementById('detailNotifLoaiBadge');
+        const mucDoBadge = document.getElementById('detailNotifMucDoBadge');
+        const titleEl = document.getElementById('detailNotifTitle');
+        const senderEl = document.getElementById('detailNotifSender');
+        const timeEl = document.getElementById('detailNotifTime');
+        const deadlineEl = document.getElementById('detailNotifDeadline');
+        const contentEl = document.getElementById('detailNotifContent');
+        const actionBtn = document.getElementById('detailNotifActionBtn');
+
+        if (loaiBadge) loaiBadge.textContent = item.loai || 'Thông báo';
+        if (mucDoBadge) {
+          const mucDo = item.muc_do || 'Bình thường';
+          if (mucDo !== 'Bình thường') {
+            mucDoBadge.style.display = 'inline-block';
+            mucDoBadge.className = `badge ${mucDo === 'Khẩn cấp' ? 'badge-danger' : 'badge-warning'}`;
+            mucDoBadge.textContent = mucDo;
+          } else {
+            mucDoBadge.style.display = 'none';
+          }
+        }
+        if (titleEl) titleEl.textContent = item.tieu_de || '(Không có tiêu đề)';
+        if (senderEl) senderEl.innerHTML = `Nguồn: <b>${item.nguoi_gui || item.nguoi_gui_ten || 'Hệ thống'}</b>`;
+        if (timeEl) timeEl.textContent = `Thời gian: ${item.thoi_gian || ''}`;
+        if (deadlineEl) {
+          if (item.ngay_hen_gio) {
+            deadlineEl.style.display = 'inline-block';
+            deadlineEl.style.color = item.da_den_han ? '#dc2626' : '#2563eb';
+            deadlineEl.textContent = `Lịch hẹn / Hạn: ${item.ngay_hen_gio}`;
+          } else {
+            deadlineEl.style.display = 'none';
+          }
+        }
+        if (contentEl) contentEl.textContent = item.noi_dung || '';
+
+        if (actionBtn) {
+          const targetUrl = getTargetNotificationUrl(item);
+          const isSelfDetail = targetUrl.includes('/pages/thong-bao.html') || targetUrl.includes('/pages/thong-bao/tat-ca.html');
+          if (!isSelfDetail) {
+            actionBtn.href = targetUrl;
+            actionBtn.style.display = 'inline-flex';
+          } else {
+            actionBtn.style.display = 'none';
+          }
+        }
+
+        detailModal.classList.remove('d-none');
+      }
+
+      window.openNotificationDetailById = openNotificationDetailById;
+
+      function renderList() {
+        const filtered = allNotifications.filter(item => matchesCategoryFilter(item, currentFilter));
 
         const unreadTotal = allNotifications.filter(item => !item.da_doc).length;
         const dueTotal = allNotifications.filter(item => item.da_den_han).length;
@@ -114,10 +201,11 @@ document.addEventListener('DOMContentLoaded', async () => {
           if (item.da_den_han) borderColor = '#ef4444';
           else if (item.muc_do === 'Khẩn cấp') borderColor = '#ef4444';
 
-          const targetUrl = resolveNotificationLink(item);
+          const targetUrl = getTargetNotificationUrl(item);
+          const isSelfDetail = targetUrl.includes('/pages/thong-bao.html') || targetUrl.includes('/pages/thong-bao/tat-ca.html');
 
           return `
-            <div class="card notification-item mb-3" style="border-left: 4px solid ${borderColor};">
+            <div class="card notification-item mb-3" id="notif-card-${item.id}" data-id="${item.id}" style="border-left: 4px solid ${borderColor};">
               <div class="card-body">
                 <div class="d-flex justify-content-between align-items-center mb-2">
                   <div>
@@ -147,7 +235,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                   <span>Nguồn phát hành: <b>${item.nguoi_gui || item.nguoi_gui_ten || 'Hệ thống'}</b></span>
                   <div class="d-flex align-items-center gap-2">
                     <a href="${targetUrl}" class="btn btn-primary btn-sm notif-link-btn" data-id="${item.id}" style="font-size: 12px; font-weight: 600; text-decoration: none;">
-                      Xem nội dung liên quan &rarr;
+                      ${isSelfDetail ? 'Xem chi tiết' : 'Xem nội dung liên quan &rarr;'}
                     </a>
                     ${!item.da_doc ? `
                       <button class="btn btn-outline-primary btn-sm btn-mark-read" data-id="${item.id}">
@@ -164,17 +252,18 @@ document.addEventListener('DOMContentLoaded', async () => {
           `;
         }).join('');
 
-        // Gán sự kiện click vào link dẫn đến nội dung được đề cập
+        // Gán sự kiện click vào link dẫn đến nội dung được đề cập hoặc mở chi tiết thông báo
         container.querySelectorAll('.notif-link-btn').forEach(link => {
           link.addEventListener('click', async (e) => {
+            e.preventDefault();
             const id = link.dataset.id;
-            try {
-              if (window.api && typeof window.api.post === 'function') {
-                await window.api.post(`/api/thong-bao/${id}/da-doc`);
-              } else if (window.thongBaoService) {
-                await window.thongBaoService.markAsRead(id);
-              }
-            } catch (_) {}
+            const href = link.getAttribute('href') || `/pages/thong-bao.html?id=${id}`;
+            if (href.includes('/pages/thong-bao.html') || href.includes('/pages/thong-bao/tat-ca.html')) {
+              await openNotificationDetailById(id);
+              return;
+            }
+            await markNotificationReadSilent(id);
+            window.location.href = href;
           });
         });
 
@@ -260,7 +349,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         try {
           await window.thongBaoService.create(payload);
-          window.Toast.success(phamVi === 'me' ? 'Đã lưu lời nhắc cá nhân thành công!' : 'Đã phát hành thông báo điều hành thành công!');
+          window.Toast.success(phamVi === 'me' ? 'Đã lưu lời nhắc cá nhân thành công!' : 'Đã phát hành thông báo thành công!');
           closeModal();
           loadData();
           if (window.NotificationBell) window.NotificationBell.init();
@@ -270,7 +359,12 @@ document.addEventListener('DOMContentLoaded', async () => {
       });
 
       // Nạp dữ liệu lần đầu
-      loadData();
+      const initialNotifId = new URLSearchParams(window.location.search).get('id');
+      loadData().then(() => {
+        if (initialNotifId) {
+          openNotificationDetailById(initialNotifId);
+        }
+      });
 
       // Cài đặt hàm thời gian thực tự động load lại danh sách mỗi 2 giây (2000 ms)
       setInterval(loadData, 2000);

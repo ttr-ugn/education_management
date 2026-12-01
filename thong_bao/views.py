@@ -9,7 +9,7 @@ from authentication.models import NguoiDung
 
 
 def trang_thong_bao(request):
-    """Trang giao diện trung tâm thông báo và nhắc nhở điều hành."""
+    """Trang giao diện Tất cả thông báo và nhắc nhở hệ thống."""
     return render(request, 'thong_bao/thong-bao.html')
 
 
@@ -19,15 +19,23 @@ def trang_thong_bao(request):
 
 @csrf_exempt
 def api_thong_bao_list(request):
-    """Danh sách thông báo hoặc tạo mới thông báo."""
+    """Danh sách toàn bộ thông báo của người dùng hoặc tạo mới thông báo."""
     if request.method == 'GET':
         user_id = request.session.get('user_id')
         user = NguoiDung.objects.filter(pk=user_id).first() if user_id else NguoiDung.objects.filter(vai_tro='VAN_THU').first()
 
+        raw_limit = request.GET.get('limit')
+        try:
+            limit = int(raw_limit) if raw_limit else None
+        except (TypeError, ValueError):
+            limit = None
+
         if user:
-            data = NotificationReadService.get_user_notifications(user, limit=50)
+            data = NotificationReadService.get_user_notifications(user, limit=limit)
         else:
-            qs = ThongBao.objects.all().order_by('-ngay_tao')[:50]
+            qs = ThongBao.objects.all().order_by('-ngay_tao', '-thong_bao_id')
+            if limit and limit > 0:
+                qs = qs[:limit]
             data = [tb.to_dict() for tb in qs]
 
         return JsonResponse({'thanh_cong': True, 'du_lieu': data, 'tong_so': len(data)})
@@ -41,13 +49,17 @@ def api_thong_bao_list(request):
         user_id = request.session.get('user_id')
         user = NguoiDung.objects.filter(pk=user_id).first() if user_id else NguoiDung.objects.first()
 
-        tb = NotificationPushService.push_personal_notification(
-            recipient=user,
-            title=data.get('tieu_de', 'Thông báo mới'),
-            content=data.get('noi_dung', ''),
-            loai=data.get('loai', 'Điều hành'),
+        recipient_id = data.get('nguoi_nhan_id')
+        recipient = NguoiDung.objects.filter(pk=recipient_id).first() if recipient_id else None
+
+        tb = ThongBao.objects.create(
+            tieu_de=data.get('tieu_de', 'Thông báo mới'),
+            noi_dung=data.get('noi_dung', ''),
+            loai=data.get('loai', 'Hệ thống'),
             muc_do=data.get('muc_do', 'Bình thường'),
-            sender=user
+            nguoi_gui=user,
+            nguoi_nhan=recipient,
+            lien_ket=data.get('lien_ket') or None,
         )
         return JsonResponse({'thanh_cong': True, 'thong_bao': 'Tạo thông báo thành công!', 'du_lieu': tb.to_dict()})
 

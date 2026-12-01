@@ -37,6 +37,7 @@ urlpatterns = [
     path('pages/thong-ke.html', trang_thong_ke),
     path('pages/chatbot.html', cb_views.trang_chatbot),
     path('pages/thong-bao.html', tb_views.trang_thong_bao),
+    path('pages/thong-bao/tat-ca.html', tb_views.trang_thong_bao),
 
     # Phân hệ Admin
     path('pages/admin/duyet-tai-khoan.html', auth_views.admin_duyet_tai_khoan_page),

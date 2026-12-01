@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Thông báo & Nhắc nhở điều hành - Sở GD&ĐT Đà Nẵng{% endblock %}
+{% block title %}Tất cả thông báo - Sở GD&ĐT Đà Nẵng{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -72,8 +72,8 @@
 {% block content %}
 <div class="page-header d-flex justify-content-between align-items-center">
           <div>
-            <h1 class="page-title" id="pageTitleText">Thông báo điều hành & Lời nhắc công việc</h1>
-            <p class="page-subtitle" id="pageSubtitleText">Quản lý các thông báo từ Văn thư Sở GD&ĐT và các mốc thời gian nhắc nhở tự động theo lịch hẹn</p>
+            <h1 class="page-title" id="pageTitleText">Tất cả thông báo</h1>
+            <p class="page-subtitle" id="pageSubtitleText">Tổng hợp toàn bộ thông báo từ Văn thư, Lãnh đạo, Hệ thống và các lời nhắc công việc theo thời gian thực</p>
           </div>
           <div class="d-flex gap-2">
             <button class="btn btn-outline-secondary btn-sm" id="btnMarkAllRead">
@@ -89,11 +89,13 @@
           <div class="filter-tabs" id="filterTabs">
             <button class="filter-btn active" data-filter="all">Tất cả</button>
             <button class="filter-btn" data-filter="unread">Chưa đọc</button>
-            <button class="filter-btn" data-filter="due"> Lời nhắc đến hạn</button>
-            <button class="filter-btn" data-filter="Cuộc họp">Cuộc họp</button>
+            <button class="filter-btn" data-filter="Văn bản">Văn bản</button>
+            <button class="filter-btn" data-filter="Nhiệm vụ">Nhiệm vụ</button>
             <button class="filter-btn" data-filter="Nhắc nhở">Lời nhắc</button>
+            <button class="filter-btn" data-filter="due">Lời nhắc đến hạn</button>
+            <button class="filter-btn" data-filter="Cuộc họp">Cuộc họp</button>
+            <button class="filter-btn" data-filter="Cảnh báo / Khẩn">Cảnh báo / Khẩn</button>
             <button class="filter-btn" data-filter="Hệ thống">Hệ thống</button>
-            <button class="filter-btn" data-filter="Khen thưởng">Khen thưởng</button>
           </div>
           <div class="text-muted" style="font-size: 13px;" id="countStats">
             Đang tải dữ liệu...
@@ -114,11 +116,13 @@
       <div class="modal-header">
         <h3 class="modal-title" id="modalTitleText">TẠO THÔNG BÁO / NHẮC NHỞ MỚI</h3>
         <button type="button" class="modal-close-btn" id="btnCloseCreateModal">&times;</button>
+      </div>
       <form id="createNotificationForm">
         <div class="modal-body" style="padding: 20px;">
           <div class="form-group mb-3">
             <label class="form-label">Tiêu đề thông báo / nhắc nhở <span class="text-danger">*</span></label>
             <input type="text" class="form-control" id="tbTieuDe" required placeholder="Ví dụ: Họp giao ban, Hạn nộp báo cáo rà soát văn bản...">
+          </div>
 
           <div class="row mb-3" style="display: flex; gap: 12px;">
             <div class="col" style="flex: 1;">
@@ -132,6 +136,7 @@
                 <option value="Văn bản">Văn bản cần xử lý</option>
                 <option value="Khác">Khác</option>
               </select>
+            </div>
             <div class="col" style="flex: 1;">
               <label class="form-label">Mức độ khẩn</label>
               <select class="form-control" id="tbMucDo">
@@ -139,6 +144,8 @@
                 <option value="Quan trọng">Quan trọng</option>
                 <option value="Khẩn cấp">Hỏa tốc / Khẩn cấp</option>
               </select>
+            </div>
+          </div>
 
           <div class="form-group mb-3">
             <label class="form-label">
@@ -146,6 +153,7 @@
               <span class="text-muted" style="font-size: 12px; font-weight: normal;"> - Khi đến thời điểm này, chuông báo sẽ tự động rung lắc và cảnh báo</span>
             </label>
             <input type="datetime-local" class="form-control" id="tbNgayHenGio">
+          </div>
 
           <div class="form-group mb-3" id="groupPhamVi">
             <label class="form-label">Phạm vi phát hành</label>
@@ -153,18 +161,50 @@
               <option value="all"> Toàn thể cán bộ Sở GD&ĐT Đà Nẵng</option>
               <option value="me"> Lời nhắc cá nhân cho riêng tôi</option>
             </select>
+          </div>
 
           <div class="form-group mb-3">
             <label class="form-label">Nội dung chi tiết <span class="text-danger">*</span></label>
             <textarea class="form-control" id="tbNoiDung" rows="4" required placeholder="Nội dung truyền đạt, yêu cầu tiến độ, địa điểm họp..."></textarea>
+          </div>
+        </div>
         <div class="modal-footer d-flex justify-content-end gap-2" style="padding: 12px 20px;">
           <button type="button" class="btn btn-outline-secondary" id="btnCancelCreate">Hủy</button>
           <button type="submit" class="btn btn-primary" id="btnSubmitNotification">Phát hành / Lưu nhắc nhở</button>
+        </div>
       </form>
+    </div>
+  </div>
+
+  <!-- Modal Chi tiết thông báo -->
+  <div id="notifDetailModal" class="modal-backdrop d-none">
+    <div class="modal-dialog" style="max-width: 640px;">
+      <div class="modal-header">
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+          <span class="badge" id="detailNotifLoaiBadge">Thông báo</span>
+          <span class="badge" id="detailNotifMucDoBadge" style="display: none;">KHẨN</span>
+        </div>
+        <button type="button" class="modal-close-btn" id="btnCloseDetailModal">&times;</button>
+      </div>
+      <div class="modal-body" style="padding: 20px;">
+        <h3 id="detailNotifTitle" style="font-size: 18px; font-weight: 700; color: #003366; margin: 0 0 12px 0;"></h3>
+        <div style="display: flex; flex-wrap: wrap; gap: 16px; font-size: 13px; color: var(--text-muted); margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--border-color);">
+          <span id="detailNotifSender"></span>
+          <span id="detailNotifTime"></span>
+          <span id="detailNotifDeadline" style="display: none; font-weight: 600;"></span>
+        </div>
+        <div id="detailNotifContent" style="font-size: 14px; line-height: 1.65; color: var(--text-color); white-space: pre-wrap; background: #f8fafc; padding: 14px 16px; border-radius: 8px; border: 1px solid var(--border-color);"></div>
+      </div>
+      <div class="modal-footer d-flex justify-content-end gap-2" style="padding: 12px 20px;">
+        <a href="#" id="detailNotifActionBtn" class="btn btn-primary" style="display: none; text-decoration: none;">Đi tới mục liên quan &rarr;</a>
+        <button type="button" class="btn btn-outline-secondary" id="btnFooterCloseDetailModal">Đóng</button>
+      </div>
+    </div>
+  </div>
 {% endblock %}
 
 {% block extra_js %}
-<script src="../js/mock/du-lieu-thong-bao.js"></script>
+<script src="../js/mock/du-lieu-thong-bao.js?v=20261201_01"></script>
 
-<script src="/static/js/thong_bao_main.js"></script>
+<script src="/static/js/thong_bao_main.js?v=20261201_01"></script>
 {% endblock %}

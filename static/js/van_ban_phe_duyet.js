@@ -327,5 +327,18 @@ let currentFilterStatus = 'CHO_LANH_DAO_KY';
       searchInput.addEventListener('input', renderTable);
       reloadBtn.addEventListener('click', fetchData);
 
-      fetchData();
+      await fetchData();
+      const deepLinkDocId = new URLSearchParams(window.location.search).get('id');
+      if (deepLinkDocId) {
+        const matched = allDrafts.find(d => String(d.id || d.van_ban_id) === String(deepLinkDocId));
+        if (matched) {
+          const targetTabStatus = matched.trang_thai === 'CHO_LANH_DAO_DUYET' ? 'CHO_LANH_DAO_KY' : matched.trang_thai;
+          const matchingTab = Array.from(filterTabs).find(t => t.dataset.status === targetTabStatus);
+          if (matchingTab) {
+            matchingTab.click();
+          }
+          const fileName = (matched.tep_dinh_kem && matched.tep_dinh_kem[0] && matched.tep_dinh_kem[0].ten_tep) || matched.file_goc_ten || 'DuThao.docx';
+          openPreviewModal(matched.id || matched.van_ban_id, fileName, matched.trich_yeu, matched.so_ky_hieu, matched.trang_thai);
+        }
+      }
     });

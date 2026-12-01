@@ -37,12 +37,14 @@ let currentPublishDocId = null;
       if (!user) return;
 
       const tbody = document.getElementById('approvedDraftsTable');
+      let loadedDocs = [];
 
       async function loadData() {
         try {
           tbody.innerHTML = '<tr><td colspan="5" class="text-center p-4 text-muted"><div class="spinner-border spinner-border-sm text-primary" role="status" style="margin-right: 6px;"></div>Đang tải danh sách...</td></tr>';
           
           const list = await window.vanBanDiService.getAll({ trang_thai: 'DA_KY_CHO_BAN_HANH' });
+          loadedDocs = list || [];
           if (!list || list.length === 0) {
             tbody.innerHTML = '<tr><td colspan="5" class="text-center p-4 text-muted">Không có văn bản nào đang chờ cấp số phát hành.</td></tr>';
             return;
@@ -125,5 +127,16 @@ let currentPublishDocId = null;
         if (e.key === 'Escape') closePublishModal();
       });
 
-      loadData();
+      await loadData();
+      const deepLinkDocId = new URLSearchParams(window.location.search).get('id');
+      if (deepLinkDocId) {
+        const matched = loadedDocs.find(d => String(d.id || d.van_ban_id) === String(deepLinkDocId));
+        if (matched) {
+          openPublishModal({
+            id: matched.id || matched.van_ban_id,
+            trich_yeu: matched.trich_yeu,
+            loai_van_ban: matched.loai_van_ban
+          });
+        }
+      }
     });
