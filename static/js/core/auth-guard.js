@@ -53,11 +53,15 @@
    */
   function getRootPath() {
     const path = window.location.pathname;
+    if (window.location.protocol && window.location.protocol.startsWith('http') && !path.includes('/frontend/')) {
+      return '/';
+    }
     if (path.includes('/pages/admin/') ||
         path.includes('/pages/van-ban-den/') ||
         path.includes('/pages/van-ban-di/') ||
         path.includes('/pages/ho-so/') ||
-        path.includes('/pages/cong-viec/')) {
+        path.includes('/pages/cong-viec/') ||
+        path.includes('/pages/thong-bao/')) {
       return '../../';
     }
     if (path.includes('/pages/')) {

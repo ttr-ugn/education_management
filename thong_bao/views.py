@@ -36,7 +36,11 @@ def api_thong_bao_list(request):
             qs = ThongBao.objects.all().order_by('-ngay_tao', '-thong_bao_id')
             if limit and limit > 0:
                 qs = qs[:limit]
-            data = [tb.to_dict() for tb in qs]
+            data = []
+            for tb in qs:
+                d = tb.to_dict()
+                d['lien_ket'] = NotificationReadService.sanitize_notification_link(tb.lien_ket, tb.tieu_de)
+                data.append(d)
 
         return JsonResponse({'thanh_cong': True, 'du_lieu': data, 'tong_so': len(data)})
 
@@ -137,7 +141,17 @@ def api_thong_bao_doc_tat_ca(request):
 
 @csrf_exempt
 def api_thong_bao_detail(request, thong_bao_id):
-    """Xóa thông báo."""
+    """Chi tiết hoặc xóa thông báo."""
+    if request.method == 'GET':
+        tb = ThongBao.objects.select_related('nguoi_gui').filter(pk=thong_bao_id).first()
+        if not tb:
+            return JsonResponse({'thanh_cong': False, 'thong_bao': 'Không tìm thấy thông báo.'}, status=404)
+        user_id = request.session.get('user_id')
+        user = NguoiDung.objects.filter(pk=user_id).first() if user_id else None
+        payload = tb.to_dict()
+        payload['lien_ket'] = NotificationReadService.sanitize_notification_link(tb.lien_ket, tb.tieu_de)
+        payload['da_doc'] = ThongBaoDaDoc.objects.filter(thong_bao=tb, nguoi_dung=user).exists() if user else False
+        return JsonResponse({'thanh_cong': True, 'du_lieu': payload})
     if request.method == 'DELETE':
         ThongBao.objects.filter(pk=thong_bao_id).delete()
         return JsonResponse({'thanh_cong': True, 'thong_bao': 'Đã xóa thông báo.'})

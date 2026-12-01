@@ -174,3 +174,53 @@ class ThongBaoRoutesAndApiTestCase(TestCase):
         self.assertEqual(p_data["nguoi_nhan_id"], self.user_cv.pk)
         self.assertEqual(p_data["lien_ket"], "/pages/cong-viec/xu-ly.html?id=7")
 
+    def test_api_sanitizes_dashboard_links_and_supports_detail_get(self):
+        stale = ThongBao.objects.create(
+            tieu_de="Lịch họp giao ban tháng",
+            noi_dung="Họp lúc 8h",
+            loai="Cuộc họp",
+            nguoi_gui=self.user_vt,
+            nguoi_nhan=None,
+            lien_ket="/pages/dashboard.html",
+        )
+        wrong_tet = ThongBao.objects.create(
+            tieu_de="Thông báo kế hoạch nghỉ Tết Dương lịch",
+            noi_dung="Đăng ký trực Tết",
+            loai="Chỉ đạo",
+            nguoi_gui=self.user_vt,
+            nguoi_nhan=None,
+            lien_ket="/pages/van-ban-di/ban-hanh.html",
+        )
+
+        session = self.client.session
+        session["user_id"] = self.user_cv.pk
+        session.save()
+
+        resp_list = self.client.get("/api/thong-bao")
+        self.assertEqual(resp_list.status_code, 200)
+        by_id = {row["id"]: row for row in resp_list.json()["du_lieu"]}
+        self.assertEqual(by_id[stale.thong_bao_id]["lien_ket"], "")
+        self.assertEqual(by_id[wrong_tet.thong_bao_id]["lien_ket"], "")
+
+        resp_detail = self.client.get(f"/api/thong-bao/{stale.thong_bao_id}")
+        self.assertEqual(resp_detail.status_code, 200)
+        self.assertEqual(resp_detail.json()["du_lieu"]["lien_ket"], "")
+
+    def test_templates_and_static_scripts_have_no_broken_bell_paths(self):
+        from pathlib import Path
+        from django.conf import settings
+
+        base_dir = Path(settings.BASE_DIR)
+        bell_js = (base_dir / "static/js/core/notification-bell.js").read_text(encoding="utf-8")
+        self.assertNotIn("update: updateBellStats", bell_js)
+        self.assertNotIn("`${rootPath}thong-bao.html`", bell_js)
+
+        resp = self.client.get("/pages/thong-bao/tat-ca.html")
+        self.assertEqual(resp.status_code, 200)
+        html = resp.content.decode("utf-8")
+        self.assertNotIn("../js/mock/du-lieu-thong-bao.js", html)
+        self.assertIn("notification-bell.js?v=20261201_02", html)
+        self.assertIn("auth-guard.js?v=20261201_02", html)
+
+
+

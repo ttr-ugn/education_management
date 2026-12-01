@@ -88,6 +88,7 @@ function openPreviewModal(docId, fileType, fileName, trichYeu, soKyHieu) {
       const searchInput = document.getElementById('searchInput');
       const filterStatus = document.getElementById('filterStatus');
       const reloadBtn = document.getElementById('reloadBtn');
+      let loadedDocs = [];
 
       const STATUS_LABELS = {
         'CHO_VAN_THU_KIEM_TRA': '<span class="badge" style="background: #fef3c7; color: #b45309; border: 1px solid #fde68a; padding: 4px 10px; border-radius: 20px; font-weight: 600; font-size: 11.5px; display: inline-flex; align-items: center; gap: 4px;">Chờ VT kiểm tra</span>',
@@ -110,6 +111,7 @@ function openPreviewModal(docId, fileType, fileName, trichYeu, soKyHieu) {
           tbody.innerHTML = '<tr><td colspan="8" class="text-center p-4 text-muted"><div class="spinner-border spinner-border-sm text-primary" role="status" style="margin-right: 6px;"></div>Đang nạp dữ liệu văn bản...</td></tr>';
 
           const list = await window.vanBanDiService.getAll(filters);
+          loadedDocs = list || [];
 
           if (!list || list.length === 0) {
             tbody.innerHTML = '<tr><td colspan="8" class="text-center p-4 text-muted">Không có văn bản đi nào phù hợp.</td></tr>';
@@ -258,5 +260,14 @@ function openPreviewModal(docId, fileType, fileName, trichYeu, soKyHieu) {
       filterStatus.addEventListener('change', loadData);
       reloadBtn.addEventListener('click', loadData);
 
-      loadData();
+      await loadData();
+      const deepLinkDocId = new URLSearchParams(window.location.search).get('id');
+      if (deepLinkDocId) {
+        const matched = loadedDocs.find(item => String(item.id || item.van_ban_id) === String(deepLinkDocId));
+        if (matched) {
+          const docId = matched.id || matched.van_ban_id;
+          const fileName = matched.file_da_ky_ten || matched.file_goc_ten || 'van_ban';
+          openPreviewModal(docId, matched.co_file_da_ky ? 'da_ky' : 'goc', fileName, matched.trich_yeu, matched.so_ky_hieu);
+        }
+      }
     });

@@ -144,13 +144,26 @@ class NotificationReadService:
         for item in all_notifs:
             d = item.to_dict()
             d['da_doc'] = item.thong_bao_id in read_ids
-            d['lien_ket'] = item.lien_ket or '#'
+            d['lien_ket'] = cls.sanitize_notification_link(item.lien_ket, item.tieu_de)
             d['nguoi_nhan_id'] = item.nguoi_nhan_id
             sender_name = item.nguoi_gui.ho_va_ten if item.nguoi_gui else 'Hệ thống Quản lý Giáo dục'
             d['nguoi_gui_ten'] = sender_name
             d['nguoi_gui'] = sender_name
             result.append(d)
         return result
+
+    @staticmethod
+    def sanitize_notification_link(lien_ket: Optional[str], tieu_de: str = '') -> str:
+        """Loại bỏ liên kết chung chung về Trang chủ/Dashboard hoặc sai ngữ cảnh."""
+        raw = (lien_ket or '').strip()
+        if not raw or raw in ('#', '/') or 'dashboard.html' in raw or 'index.html' in raw:
+            return ''
+        if raw.rstrip('/') in ('/pages/thong-bao.html', 'thong-bao.html', '/thong-bao', '/pages/thong-bao/tat-ca.html'):
+            return ''
+        title_lower = (tieu_de or '').lower()
+        if '/van-ban-di/ban-hanh.html' in raw and ('nghỉ tết' in title_lower or 'lịch trực' in title_lower):
+            return ''
+        return raw
 
     @classmethod
     def mark_as_read(cls, notification_id: int, user: NguoiDung) -> bool:

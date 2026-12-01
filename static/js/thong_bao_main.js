@@ -109,7 +109,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         let item = allNotifications.find(n => String(n.id) === String(id));
         if (!item && window.api && typeof window.api.get === 'function') {
           try {
-            item = await window.api.get(`/api/thong-bao/${id}`);
+            const res = await window.api.get(`/api/thong-bao/${id}`);
+            item = (res && res.du_lieu) ? res.du_lieu : (res && res.id ? res : null);
           } catch (_) {}
         }
         if (!item) return;

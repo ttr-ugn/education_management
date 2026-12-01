@@ -13,6 +13,7 @@
 (function (window) {
   // Bộ nhớ đệm các nhắc nhở đã cảnh báo âm thanh/toast trong phiên
   const alertedIds = new Set();
+  let activeUpdateBellStats = null;
 
   function playAlertBeep() {
     try {
@@ -39,7 +40,10 @@
     if (window.AuthGuard && typeof window.AuthGuard.getRootPath === 'function') {
       return window.AuthGuard.getRootPath();
     }
-    return window.location.pathname.includes('/pages/') ? '' : 'pages/';
+    if (typeof window !== 'undefined' && window.location && window.location.protocol.startsWith('http') && !window.location.pathname.includes('/frontend/')) {
+      return '/';
+    }
+    return window.location.pathname.includes('/pages/') ? '../' : './';
   }
 
   async function initNotificationBell() {
@@ -77,7 +81,7 @@
 
     // Tạo HTML cho Dropdown
     const rootPath = getRootPath();
-    const thongBaoUrl = rootPath ? `${rootPath}thong-bao.html` : 'thong-bao.html';
+    const thongBaoUrl = `${rootPath}pages/thong-bao.html`.replace(/\/{2,}/g, '/');
 
     const dropdown = document.createElement('div');
     dropdown.className = 'notif-dropdown';
@@ -238,7 +242,8 @@
         el.addEventListener('click', async (e) => {
           e.stopPropagation();
           const id = el.dataset.id;
-          const targetLink = el.dataset.link;
+          const matchedItem = cachedList.find(n => String(n.id || n.thong_bao_id) === String(id));
+          const targetLink = matchedItem ? resolveNotificationLink(matchedItem) : el.dataset.link;
           try {
             if (window.api && typeof window.api.post === 'function') {
               await window.api.post(`/api/thong-bao/${id}/da-doc`);
@@ -248,17 +253,17 @@
           } catch (_) {}
 
           await updateBellStats();
+          dropdown.classList.remove('show');
 
-          if (targetLink && targetLink !== '#' && !targetLink.startsWith('javascript:')) {
-            dropdown.classList.remove('show');
-            window.location.href = targetLink;
-          } else if (window.location.pathname.includes('thong-bao')) {
-            dropdown.classList.remove('show');
+          const isSelfThongBao = !targetLink || targetLink.includes('/pages/thong-bao.html') || targetLink.includes('/pages/thong-bao/tat-ca.html');
+          if (window.location.pathname.includes('thong-bao') && isSelfThongBao) {
             if (typeof window.openNotificationDetailById === 'function') {
-              window.openNotificationDetailById(id);
+              await window.openNotificationDetailById(id);
             } else if (typeof window.loadNotificationsData === 'function') {
               window.loadNotificationsData();
             }
+          } else if (targetLink && targetLink !== '#' && !targetLink.startsWith('javascript:')) {
+            window.location.href = targetLink;
           } else {
             window.location.href = id ? `${thongBaoUrl}?id=${id}` : thongBaoUrl;
           }
@@ -317,6 +322,7 @@
     }
 
     // Tự động kiểm tra đồng bộ trạng thái chuông
+    activeUpdateBellStats = updateBellStats;
     async function checkAutoReminders() {
       // Chỉ cập nhật số lượng thông báo trên biểu tượng chuông, không hiển thị toast cảnh báo liên tục
       await updateBellStats();
@@ -356,8 +362,8 @@
     const isGenericLink = !raw ||
       raw === '#' ||
       raw === '/' ||
-      raw.endsWith('index.html') ||
-      raw.endsWith('dashboard.html') ||
+      raw.includes('index.html') ||
+      raw.includes('dashboard.html') ||
       raw === '/pages/thong-bao.html' ||
       raw === 'thong-bao.html' ||
       raw.endsWith('/thong-bao/') ||
@@ -365,6 +371,8 @@
 
     if (isGenericLink) {
       raw = '';
+    } else if (raw.startsWith('pages/')) {
+      raw = '/' + raw;
     }
 
     if (raw) {
@@ -454,6 +462,6 @@
 
   window.NotificationBell = {
     init: initNotificationBell,
-    update: updateBellStats
+    update: () => (activeUpdateBellStats ? activeUpdateBellStats() : initNotificationBell())
   };
 })(window);
