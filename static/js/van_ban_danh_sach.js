@@ -304,8 +304,14 @@ function openPreviewModal(docId, fileType, fileName, trichYeu, soKyHieu) {
       filterStatus.addEventListener('change', loadData);
       reloadBtn.addEventListener('click', loadData);
 
+      const urlParams = new URLSearchParams(window.location.search);
+      const initStatus = urlParams.get('trang_thai');
+      const initQuery = urlParams.get('q');
+      if (initStatus && filterStatus) filterStatus.value = initStatus;
+      if (initQuery && searchInput) searchInput.value = initQuery;
+
       await loadData();
-      const deepLinkDocId = new URLSearchParams(window.location.search).get('id');
+      const deepLinkDocId = urlParams.get('id');
       if (deepLinkDocId) {
         const matched = loadedDocs.find(item => String(item.id || item.van_ban_id) === String(deepLinkDocId));
         if (matched) {

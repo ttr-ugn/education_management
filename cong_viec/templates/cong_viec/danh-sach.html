@@ -45,6 +45,22 @@
 
     }
 
+    .stat-card.is-clickable {
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+    }
+
+    .stat-card.is-clickable:hover {
+      box-shadow: 0 6px 14px rgba(15, 23, 42, 0.08);
+      border-color: #93c5fd;
+    }
+
+    .stat-card.is-active {
+      border-color: #0284c7;
+      box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.15);
+      background: #f8fbff;
+    }
+
     .stat-card .stat-value {
 
       font-size: 26px;
@@ -329,7 +345,7 @@
 
         <div class="stats-grid">
 
-          <div class="stat-card">
+          <div class="stat-card is-clickable" data-status-filter="" role="button" tabindex="0" title="Nhấn để xem tất cả nhiệm vụ">
 
             <div>
 
@@ -349,7 +365,7 @@
 
 
 
-          <div class="stat-card">
+          <div class="stat-card is-clickable" data-status-filter="DANG_THUC_HIEN" role="button" tabindex="0" title="Nhấn để lọc các nhiệm vụ đang thực hiện">
 
             <div>
 
@@ -369,7 +385,7 @@
 
 
 
-          <div class="stat-card">
+          <div class="stat-card is-clickable" data-status-filter="CHO_DANH_GIA" role="button" tabindex="0" title="Nhấn để lọc các nhiệm vụ chờ nghiệm thu">
 
             <div>
 
@@ -389,7 +405,7 @@
 
 
 
-          <div class="stat-card">
+          <div class="stat-card is-clickable" data-status-filter="QUA_HAN" role="button" tabindex="0" title="Nhấn để lọc các nhiệm vụ quá hạn">
 
             <div>
 
@@ -409,7 +425,7 @@
 
 
 
-          <div class="stat-card">
+          <div class="stat-card is-clickable" data-status-filter="HOAN_THANH" role="button" tabindex="0" title="Nhấn để lọc các nhiệm vụ đã hoàn thành">
 
             <div>
 
@@ -479,7 +495,7 @@
 
         <!-- FILTER BAR -->
 
-        <div class="filter-bar">
+        <div class="filter-bar" id="taskFilterBar">
 
           <div class="search-box">
 
@@ -544,6 +560,11 @@
         </div>
 
 
+
+        <div id="activeChartFilterBar" style="display: none; margin-bottom: 12px; padding: 9px 14px; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; font-size: 13px; color: #1e3a8a; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
+          <span id="activeChartFilterText">Đang lọc dữ liệu</span>
+          <button type="button" id="clearChartFilterBtn" class="btn btn-outline-primary btn-sm" style="padding: 3px 10px; font-size: 12px; font-weight: 600;">&times; Bỏ lọc</button>
+        </div>
 
         <!-- CẢNH BÁO VĂN BẢN DỰ THẢO BỊ TRẢ LẠI -->
         <div id="returnedDocsFromClerkBanner" style="display: none; margin-bottom: 16px;"></div>
@@ -691,5 +712,5 @@
   }
 </script>
 <script src="/js/mock/du-lieu-cong-viec.js?v=20261201_01"></script>
-<script src="/static/js/cong_viec_danh_sach.js?v=20261201_04"></script>
+<script src="/static/js/cong_viec_danh_sach.js?v=20261203_02"></script>
 {% endblock %}

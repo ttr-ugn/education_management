@@ -219,7 +219,9 @@ def api_van_ban_di_list(request):
         if q:
             qs = qs.filter(Q(trich_yeu__icontains=q) | Q(so_ky_hieu__icontains=q))
         if trang_thai:
-            if trang_thai in ['DA_DUYET', 'DA_KY_CHO_BAN_HANH']:
+            if trang_thai == 'DANG_XU_LY':
+                qs = qs.exclude(trang_thai='DA_BAN_HANH')
+            elif trang_thai in ['DA_DUYET', 'DA_KY_CHO_BAN_HANH']:
                 qs = qs.filter(trang_thai__in=['DA_DUYET', 'DA_KY_CHO_BAN_HANH'])
             elif trang_thai in ['CHO_LANH_DAO_KY', 'CHO_LANH_DAO_DUYET']:
                 qs = qs.filter(trang_thai__in=['CHO_LANH_DAO_KY', 'CHO_LANH_DAO_DUYET'])

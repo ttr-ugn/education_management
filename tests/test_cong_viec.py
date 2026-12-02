@@ -19,7 +19,6 @@ from cong_viec.services import (
     TaskAttachmentService,
     TaskServiceException,
 )
-from ho_so.models import VanBanBanHanh
 from common.constants import VaiTroNguoiDung, TrangThaiCongViec, MucDoUuTien
 
 
@@ -248,22 +247,6 @@ class CongViecAttachmentApiTestCase(TestCase):
             self.assertEqual(resp.status_code, 400)
             self.assertFalse(resp.json()['thanh_cong'])
 
-    def test_suggested_documents_endpoint(self):
-        VanBanBanHanh.objects.create(
-            so_ky_hieu='999/QĐ-SGDĐT',
-            trich_yeu='Quyết định ban hành quy chế phối hợp',
-            loai_van_ban='Quyết định',
-            nguoi_ky='Giám đốc',
-            chuc_vu_nguoi_ky='Giám đốc Sở',
-            ngay_ky=date.today(),
-            ngay_ban_hanh=date.today(),
-        )
-        resp = self.client.get('/api/cong-viec/van-ban-goi-y?q=999')
-        self.assertEqual(resp.status_code, 200)
-        data = resp.json()
-        self.assertTrue(data['thanh_cong'])
-        self.assertTrue(any(d['so_ky_hieu'] == '999/QĐ-SGDĐT' for d in data['du_lieu']))
-
     def test_assigned_task_notification_links_to_task_detail(self):
         from thong_bao.models import ThongBao
 
@@ -299,3 +282,16 @@ class CongViecAttachmentApiTestCase(TestCase):
         ).first()
         self.assertIsNotNone(notif2)
         self.assertEqual(notif2.lien_ket, f'/pages/cong-viec/danh-sach.html?id={t2.cong_viec_id}')
+
+    def test_search_tasks_by_keyword(self):
+        TaskDispatchService.create_task(
+            creator=self.van_thu,
+            ten_cong_viec='Báo cáo đặc biệt tuyển sinh',
+            assignee=self.chuyen_vien,
+            han_hoan_thanh=date.today() + timedelta(days=4),
+        )
+        resp = self.client.get('/api/cong-viec?q=tuyển sinh')
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        self.assertTrue(data['thanh_cong'])
+        self.assertTrue(any('tuyển sinh' in t['ten_cong_viec'] for t in data['du_lieu']))

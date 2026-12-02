@@ -126,64 +126,6 @@ class TaskAttachmentService:
 
         raise TaskServiceException("Đường dẫn tệp văn bản đính kèm không hợp lệ hoặc không tồn tại.")
 
-    @classmethod
-    def get_suggested_documents(cls, limit: int = 30) -> List[Dict[str, Any]]:
-        """Lấy danh sách văn bản hiện có trong hệ thống để gợi ý đính kèm nhanh khi giao việc."""
-        from ho_so.models import VanBanBanHanh
-        from ho_so.services import ArchivalDocumentService
-        from van_ban.models import VanBanDen
-
-        suggestions: List[Dict[str, Any]] = []
-        seen_numbers = set()
-
-        ban_hanh_docs = list(
-            VanBanBanHanh.objects.all().order_by('-tep_dinh_kem', '-ngay_ban_hanh', 'van_ban_id')[:limit]
-        )
-        for doc in ban_hanh_docs:
-            media_url, disk_path, is_pdf = ArchivalDocumentService.resolve_attachment(doc.tep_dinh_kem)
-            ngay_str = doc.ngay_ban_hanh.strftime('%Y-%m-%d') if doc.ngay_ban_hanh else ''
-            ten_tep = (
-                disk_path.name
-                if disk_path is not None
-                else ArchivalDocumentService.safe_download_filename(doc.so_ky_hieu, 'doc')
-            )
-            tep_path = media_url if disk_path is not None else f'/api/ho-so/van-ban/{doc.van_ban_id}/xem-truoc'
-            key = (doc.so_ky_hieu or '').strip().lower()
-            if key:
-                seen_numbers.add(key)
-            suggestions.append({
-                'source': 'BAN_HANH',
-                'so_ky_hieu': doc.so_ky_hieu or '',
-                'ngay_van_ban': ngay_str,
-                'trich_yeu': doc.trich_yeu or '',
-                'loai_van_ban': doc.loai_van_ban or 'Văn bản',
-                'tep_dinh_kem': tep_path,
-                'ten_tep_dinh_kem': ten_tep,
-                'co_file_pdf': bool(is_pdf),
-                'label': f"{doc.so_ky_hieu} — {(doc.trich_yeu or '')[:90]}",
-            })
-
-        remaining = max(0, limit - len(suggestions))
-        if remaining > 0:
-            for vb_den in VanBanDen.objects.all().order_by('-ngay_ban_hanh', '-van_ban_id')[:remaining]:
-                key = (vb_den.so_ky_hieu or '').strip().lower()
-                if key and key in seen_numbers:
-                    continue
-                ngay_str = vb_den.ngay_ban_hanh.strftime('%Y-%m-%d') if vb_den.ngay_ban_hanh else ''
-                suggestions.append({
-                    'source': 'VAN_BAN_DEN',
-                    'so_ky_hieu': vb_den.so_ky_hieu or '',
-                    'ngay_van_ban': ngay_str,
-                    'trich_yeu': vb_den.trich_yeu or '',
-                    'loai_van_ban': vb_den.loai_van_ban or 'Văn bản đến',
-                    'tep_dinh_kem': '',
-                    'ten_tep_dinh_kem': '',
-                    'co_file_pdf': False,
-                    'label': f"{vb_den.so_ky_hieu} — {(vb_den.trich_yeu or '')[:90]}",
-                })
-
-        return suggestions
-
 
 class TaskDispatchService:
     """

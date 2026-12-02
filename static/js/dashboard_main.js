@@ -52,6 +52,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       const statRoleLabel = document.getElementById('statRoleLabel');
 
+      const roleStatCard = document.getElementById('roleStatCard');
+
 
 
       if (user.vai_tro === 'VAN_THU') {
@@ -59,6 +61,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         subtextEl.textContent = 'Vai trò: Văn thư cơ quan & Quản trị hệ thống. Tiếp nhận dự thảo từ Chuyên viên, chuyển Lãnh đạo ký số và ban hành văn bản chính thức.';
 
         statRoleLabel.textContent = 'Dự thảo chờ kiểm tra';
+
+        if (roleStatCard) roleStatCard.setAttribute('href', 'van-ban-di/kiem-tra.html');
 
         
 
@@ -114,6 +118,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         statRoleLabel.textContent = 'Văn bản chờ duyệt';
 
+        if (roleStatCard) roleStatCard.setAttribute('href', 'van-ban-di/phe-duyet.html');
+
         statRoleSpec.textContent = '0';
 
         quickActionsEl.innerHTML = `
@@ -158,6 +164,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         statRoleLabel.textContent = 'Văn bản của tôi';
 
+        if (roleStatCard) roleStatCard.setAttribute('href', 'van-ban-di/danh-sach.html');
+
         statRoleSpec.textContent = '0';
 
         quickActionsEl.innerHTML = `
@@ -192,22 +200,39 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 
 
-      // Nạp danh sách dự thảo nội bộ thật vào bảng
+      const escapeHtml = (str) => {
+        if (!str) return '';
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      };
+
+      // Nạp danh sách dự thảo nội bộ & thống kê KPI thật
       try {
         const vbAll = await window.api.get('/api/van-ban-di');
-        if (vbAll && vbAll.du_lieu && vbAll.du_lieu.length > 0) {
-          const list = vbAll.du_lieu.slice(0, 5);
-          const statEl = document.getElementById('statVBDen');
-          if (statEl) statEl.textContent = vbAll.du_lieu.length;
+        const allDocs = (vbAll && vbAll.du_lieu) || [];
+        const draftsInProgress = allDocs.filter(d => d.trang_thai !== 'DA_BAN_HANH');
+        const publishedDocs = allDocs.filter(d => d.trang_thai === 'DA_BAN_HANH');
+
+        const statDraftEl = document.getElementById('statVBDen');
+        if (statDraftEl) statDraftEl.textContent = draftsInProgress.length;
+
+        const statPubEl = document.getElementById('statVBDi');
+        if (statPubEl) statPubEl.textContent = publishedDocs.length;
+
+        if (allDocs.length > 0) {
+          const list = allDocs.slice(0, 5);
 
           // Cập nhật số liệu đặc thù theo vai trò
           if (user.vai_tro === 'LANH_DAO') {
-            const pendingForLeader = vbAll.du_lieu.filter(d => d.trang_thai === 'CHO_LANH_DAO_KY' || d.trang_thai === 'CHO_LANH_DAO_DUYET');
+            const pendingForLeader = allDocs.filter(d => d.trang_thai === 'CHO_LANH_DAO_KY' || d.trang_thai === 'CHO_LANH_DAO_DUYET');
             if (statRoleSpec) statRoleSpec.textContent = pendingForLeader.length;
             const btnApprove = document.getElementById('btnLeaderApprove');
             if (btnApprove) btnApprove.textContent = `Ký số & Phê duyệt VB (${pendingForLeader.length})`;
           } else if (user.vai_tro === 'CHUYEN_VIEN') {
-            const myDocs = vbAll.du_lieu.filter(d => (d.nguoi_soan_ten && d.nguoi_soan_ten === user.ho_va_ten) || d.nguoi_soan_id === user.nguoi_dung_id);
+            const myDocs = allDocs.filter(d => (d.nguoi_soan_ten && d.nguoi_soan_ten === user.ho_va_ten) || d.nguoi_soan_id === user.nguoi_dung_id);
             if (statRoleSpec) statRoleSpec.textContent = myDocs.length;
           }
 
@@ -268,15 +293,6 @@ document.addEventListener('DOMContentLoaded', async () => {
               border: '#fecaca',
               dot: '#ef4444'
             }
-          };
-
-          const escapeHtml = (str) => {
-            if (!str) return '';
-            return String(str)
-              .replace(/&/g, '&amp;')
-              .replace(/</g, '&lt;')
-              .replace(/>/g, '&gt;')
-              .replace(/"/g, '&quot;');
           };
 
           const tbody = document.getElementById('recentVBDenList');
@@ -353,5 +369,51 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
       } catch (e) {
         console.error('Lỗi nạp danh sách dự thảo:', e);
+      }
+
+      // Nạp số liệu Công việc đang xử lý & Công việc điều hành trọng tâm thật từ DB
+      try {
+        const [taskStatsRes, taskListRes] = await Promise.all([
+          window.api.get('/api/cong-viec/thong-ke').catch(() => null),
+          window.api.get('/api/cong-viec').catch(() => null)
+        ]);
+
+        const statCvEl = document.getElementById('statCongViec');
+        if (statCvEl && taskStatsRes && taskStatsRes.du_lieu) {
+          statCvEl.textContent = taskStatsRes.du_lieu.theo_trang_thai?.DANG_THUC_HIEN ?? 0;
+        }
+
+        const recentTasksEl = document.getElementById('recentTasksList');
+        if (recentTasksEl) {
+          const allTasks = (taskListRes && taskListRes.du_lieu) || [];
+          const priorityTasks = allTasks.filter(t => t.trang_thai !== 'HOAN_THANH').slice(0, 3);
+          const displayTasks = priorityTasks.length > 0 ? priorityTasks : allTasks.slice(0, 3);
+
+          if (displayTasks.length === 0) {
+            recentTasksEl.innerHTML = '<div class="text-center p-3 text-muted" style="font-size: 13px;">Chưa có công việc nào trong hệ thống.</div>';
+          } else {
+            recentTasksEl.innerHTML = displayTasks.map(t => {
+              const isOverdue = t.trang_thai === 'QUA_HAN';
+              const isHigh = t.do_uu_tien === 'KHAN_CAP' || t.do_uu_tien === 'CAO';
+              const borderColor = isOverdue ? '#ef4444' : (isHigh ? '#f59e0b' : '#004b91');
+              const badgeClass = isOverdue ? 'badge-danger' : (isHigh ? 'badge-warning' : 'badge-info');
+              const progressColor = (t.tien_do || 0) >= 100 ? '#059669' : (isOverdue ? '#dc2626' : '#0284c7');
+              return `
+                <a href="cong-viec/danh-sach.html?id=${t.id}" class="dashboard-task-item" style="border-left: 3px solid ${borderColor};">
+                  <div class="d-flex justify-content-between align-items-center mb-1 gap-2">
+                    <b style="font-size: 13.5px; color: #1e293b;">${escapeHtml(t.ten_cong_viec)}</b>
+                    <span class="badge ${badgeClass}" style="white-space: nowrap;">Hạn: ${escapeHtml(t.han_hoan_thanh || '---')}</span>
+                  </div>
+                  <p style="font-size: 12.5px; color: #64748b; margin-bottom: 6px;">${escapeHtml((t.noi_dung || 'Nhiệm vụ điều hành cơ quan').slice(0, 120))}</p>
+                  <div style="font-size: 11.5px; color: ${progressColor}; font-weight: 600;">
+                    Tiến độ: ${t.tien_do || 0}% · ${escapeHtml(t.nguoi_xu_ly || '')}
+                  </div>
+                </a>
+              `;
+            }).join('');
+          }
+        }
+      } catch (e) {
+        console.error('Lỗi nạp công việc dashboard:', e);
       }
     });

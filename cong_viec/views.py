@@ -46,7 +46,7 @@ def api_cong_viec_list(request):
         qs = CongViec.objects.all().order_by('-ngay_tao')
         if q:
             qs = qs.filter(
-                Q(ten_cong_viec__icontains=q) | 
+                Q(ten_cong_viec__icontains=q) |
                 Q(noi_dung__icontains=q) | 
                 Q(so_ky_hieu_vb__icontains=q) |
                 Q(trich_yeu_vb__icontains=q) |
@@ -325,7 +325,7 @@ def api_cong_viec_thong_ke(request):
                          .replace('Văn phòng Sở GD&ĐT', 'Văn phòng Sở')\
                          .replace('Phòng ', '').replace('thành phố Đà Nẵng', '').strip()
         if short_dept not in dept_stats:
-            dept_stats[short_dept] = {'duoc_giao': 0, 'da_xong': 0, 'qua_han': 0}
+            dept_stats[short_dept] = {'full_name': dept, 'duoc_giao': 0, 'da_xong': 0, 'qua_han': 0}
         dept_stats[short_dept]['duoc_giao'] += 1
         if st == 'HOAN_THANH':
             dept_stats[short_dept]['da_xong'] += 1
@@ -350,6 +350,7 @@ def api_cong_viec_thong_ke(request):
     dept_labels = list(dept_stats.keys())
     chart_bar = {
         'labels': dept_labels,
+        'full_names': [dept_stats[d]['full_name'] for d in dept_labels],
         'duoc_giao': [dept_stats[d]['duoc_giao'] for d in dept_labels],
         'da_xong': [dept_stats[d]['da_xong'] for d in dept_labels],
         'qua_han': [dept_stats[d]['qua_han'] for d in dept_labels]
@@ -398,20 +399,3 @@ def api_cong_viec_tai_dinh_kem(request, cong_viec_id):
         return FileResponse(open(disk_path, 'rb'), as_attachment=False, content_type=content_type)
 
     return FileResponse(open(disk_path, 'rb'), as_attachment=True, filename=download_name, content_type=content_type)
-
-
-def api_cong_viec_van_ban_goi_y(request):
-    """Lấy danh sách văn bản hiện có trong hệ thống để chọn nhanh khi giao việc."""
-    if request.method != 'GET':
-        return JsonResponse({'thanh_cong': False, 'thong_bao': 'Phương thức không hỗ trợ'}, status=405)
-
-    q = (request.GET.get('q') or '').strip().lower()
-    docs = TaskAttachmentService.get_suggested_documents(limit=40)
-    if q:
-        docs = [
-            d for d in docs
-            if q in (d.get('so_ky_hieu') or '').lower()
-            or q in (d.get('trich_yeu') or '').lower()
-            or q in (d.get('loai_van_ban') or '').lower()
-        ]
-    return JsonResponse({'thanh_cong': True, 'du_lieu': docs, 'tong_so': len(docs)})

@@ -33,16 +33,16 @@
   };
 
   const thongKeService = {
-    getOverview: async function () {
+    getOverview: async function (period = '2026') {
       let data = JSON.parse(JSON.stringify(DEFAULT_THONG_KE));
       try {
         if (window.api && typeof window.api.get === 'function') {
-          const res = await window.api.get('/api/thong-ke');
+          const res = await window.api.get('/api/thong-ke', { period });
           if (res && res.thanh_cong) {
             return res;
           }
         } else {
-          const resp = await fetch('/api/thong-ke');
+          const resp = await fetch(`/api/thong-ke?period=${encodeURIComponent(period)}`);
           const json = await resp.json();
           if (json && json.thanh_cong) {
             return json;
@@ -52,6 +52,14 @@
         console.warn('Không thể nạp thống kê thời gian thực, dùng dữ liệu chuẩn hệ thống:', err.message);
       }
       return data;
+    },
+
+    getDetails: async function (period = '2026', type = 'tong_vb', value = '') {
+      if (window.api && typeof window.api.get === 'function') {
+        return await window.api.get('/api/thong-ke/chi-tiet', { period, type, value });
+      }
+      const resp = await fetch(`/api/thong-ke/chi-tiet?period=${encodeURIComponent(period)}&type=${encodeURIComponent(type)}&value=${encodeURIComponent(value)}`);
+      return await resp.json();
     }
   };
 

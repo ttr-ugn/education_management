@@ -78,12 +78,86 @@ document.addEventListener('DOMContentLoaded', async () => {
       const filterPriority = document.getElementById('filterPriority');
 
       const reloadBtn = document.getElementById('reloadBtn');
-
-
+      const taskFilterBar = document.getElementById('taskFilterBar');
+      const activeChartFilterBar = document.getElementById('activeChartFilterBar');
+      const activeChartFilterText = document.getElementById('activeChartFilterText');
+      const clearChartFilterBtn = document.getElementById('clearChartFilterBtn');
+      const kpiCards = Array.from(document.querySelectorAll('.stat-card[data-status-filter]'));
 
       let doughnutChart = null;
 
       let barChart = null;
+
+      let selectedDepartment = '';
+      let selectedDepartmentLabel = '';
+
+      function syncActiveKpiCard() {
+        const currentStatus = filterStatus ? filterStatus.value : '';
+        kpiCards.forEach((card) => {
+          const cardStatus = card.dataset.statusFilter ?? '';
+          card.classList.toggle('is-active', cardStatus === currentStatus && !selectedDepartment);
+        });
+      }
+
+      function updateActiveFilterBanner() {
+        if (!activeChartFilterBar || !activeChartFilterText) return;
+        const parts = [];
+        if (selectedDepartmentLabel) {
+          parts.push(`Phòng ban: <b>${escapeHtml(selectedDepartmentLabel)}</b>`);
+        }
+        if (filterStatus && filterStatus.value) {
+          const optText = filterStatus.selectedOptions[0]?.textContent || filterStatus.value;
+          parts.push(`Trạng thái: <b>${escapeHtml(optText)}</b>`);
+        }
+        if (parts.length > 0) {
+          activeChartFilterText.innerHTML = `Đang lọc theo ${parts.join(' · ')}`;
+          activeChartFilterBar.style.display = 'flex';
+        } else {
+          activeChartFilterBar.style.display = 'none';
+        }
+      }
+
+      function scrollToTaskTable() {
+        if (taskFilterBar && typeof taskFilterBar.scrollIntoView === 'function') {
+          taskFilterBar.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }
+
+      function setPointerOnHover(event, elements) {
+        if (event && event.native && event.native.target) {
+          event.native.target.style.cursor = elements && elements.length > 0 ? 'pointer' : 'default';
+        }
+      }
+
+      kpiCards.forEach((card) => {
+        const handleCardSelect = () => {
+          const targetStatus = card.dataset.statusFilter ?? '';
+          const alreadyActive = filterStatus.value === targetStatus && targetStatus !== '' && !selectedDepartment;
+          selectedDepartment = '';
+          selectedDepartmentLabel = '';
+          filterStatus.value = alreadyActive ? '' : targetStatus;
+          loadData();
+          scrollToTaskTable();
+        };
+        card.addEventListener('click', handleCardSelect);
+        card.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            handleCardSelect();
+          }
+        });
+      });
+
+      if (clearChartFilterBtn) {
+        clearChartFilterBtn.addEventListener('click', () => {
+          selectedDepartment = '';
+          selectedDepartmentLabel = '';
+          if (filterStatus) filterStatus.value = '';
+          if (filterPriority) filterPriority.value = '';
+          if (searchInput) searchInput.value = '';
+          loadData();
+        });
+      }
 
 
 
@@ -145,6 +219,18 @@ document.addEventListener('DOMContentLoaded', async () => {
                 responsive: true,
                 maintainAspectRatio: false,
                 cutout: '72%',
+                onHover: setPointerOnHover,
+                onClick: (evt, elements) => {
+                  if (!elements || elements.length === 0) return;
+                  const statusOrder = ['DANG_THUC_HIEN', 'CHO_DANH_GIA', 'HOAN_THANH', 'QUA_HAN', 'CHUA_THUC_HIEN'];
+                  const idx = elements[0].index;
+                  const clickedStatus = statusOrder[idx] ?? '';
+                  selectedDepartment = '';
+                  selectedDepartmentLabel = '';
+                  filterStatus.value = (filterStatus.value === clickedStatus) ? '' : clickedStatus;
+                  loadData();
+                  scrollToTaskTable();
+                },
                 plugins: {
                   legend: {
                     position: 'bottom',
@@ -229,6 +315,25 @@ document.addEventListener('DOMContentLoaded', async () => {
               options: {
                 responsive: true,
                 maintainAspectRatio: false,
+                onHover: setPointerOnHover,
+                onClick: (evt, elements) => {
+                  if (!elements || elements.length === 0) return;
+                  const el = elements[0];
+                  const idx = el.index;
+                  const dsIdx = el.datasetIndex;
+                  const fullNames = stats.chart_bar.full_names || stats.chart_bar.labels;
+                  selectedDepartment = fullNames[idx] || stats.chart_bar.labels[idx] || '';
+                  selectedDepartmentLabel = stats.chart_bar.labels[idx] || selectedDepartment;
+                  if (dsIdx === 1) {
+                    filterStatus.value = 'HOAN_THANH';
+                  } else if (dsIdx === 2) {
+                    filterStatus.value = 'QUA_HAN';
+                  } else {
+                    filterStatus.value = '';
+                  }
+                  loadData();
+                  scrollToTaskTable();
+                },
                 interaction: {
                   mode: 'index',
                   intersect: false
@@ -345,10 +450,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       // Tải bảng danh sách
       async function loadData() {
+        syncActiveKpiCard();
+        updateActiveFilterBanner();
         const filters = {
           q: searchInput.value.trim(),
           trang_thai: filterStatus.value,
-          do_uu_tien: filterPriority.value
+          do_uu_tien: filterPriority.value,
+          phong_ban: selectedDepartment
         };
         const list = await window.congViecService.getAll(filters);
         renderReturnedDocsBanner(list);
@@ -680,20 +788,27 @@ document.addEventListener('DOMContentLoaded', async () => {
       filterPriority.addEventListener('change', loadData);
 
       reloadBtn.addEventListener('click', () => {
-
+        selectedDepartment = '';
+        selectedDepartmentLabel = '';
         loadStatistics();
-
         loadData();
-
       });
 
 
 
-            // Khởi tạo ban đầu
+      const urlParams = new URLSearchParams(window.location.search);
+      const initStatus = urlParams.get('trang_thai');
+      const initPriority = urlParams.get('do_uu_tien');
+      const initQuery = urlParams.get('q');
+      if (initStatus && filterStatus) filterStatus.value = initStatus;
+      if (initPriority && filterPriority) filterPriority.value = initPriority;
+      if (initQuery && searchInput) searchInput.value = initQuery;
+
+      // Khởi tạo ban đầu
       try { await loadStatistics(); } catch (e) { console.error('Init stat error:', e); }
       try { await loadData(); } catch (e) { console.error('Init data error:', e); }
       try {
-        const deepLinkId = new URLSearchParams(window.location.search).get('id');
+        const deepLinkId = urlParams.get('id');
         if (deepLinkId && typeof window.viewTaskDetail === 'function') {
           window.viewTaskDetail(deepLinkId);
         }
